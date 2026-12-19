@@ -12,6 +12,7 @@ programación reactiva, Kafka, Azure y Quarkus.
 | customers-service | Spring WebFlux + Cosmos DB + Redis (cache) |
 | accounts-service | Spring MVC + JPA + PostgreSQL |
 | accounts-service-quarkus | La misma cuenta en Quarkus 3.40 (E14, en migración): Quarkus REST + Hibernate Panache sobre la misma base, el mismo contrato. Ver abajo |
+| ledger-service | Spring WebFlux + R2DBC + PostgreSQL (E15): depósitos y transferencias 100 % reactivos, sin JPA. Ver abajo |
 | notifications-service | Spring Kafka + PostgreSQL: avisos al cliente a partir de los eventos (sin API pública) |
 | fraud-service | Quarkus 3.40 **nativo** (GraalVM/Mandrel) + Kafka + PostgreSQL: revisa cada transferencia completada (E14, sin API pública). Ver abajo |
 | contracts | Contratos internos: gRPC (`customers.proto`) y eventos de Kafka (`transfer_events.proto`), con su código generado compartido por los servicios ([detalle](contracts/README.md)) |
@@ -348,6 +349,21 @@ curl http://localhost:8082/actuator/health   # "db": UP
 - Las tablas las crea **Flyway** (`src/main/resources/db/migration/`) y Hibernate solo valida que las entidades coincidan (`ddl-auto: validate`): si no coinciden, el servicio no arranca. Un cambio de esquema es siempre un archivo `V2__…sql` nuevo; nunca se edita una migración ya aplicada.
 - La base impide lo que no debe pasar aunque el código falle: saldo negativo, `Idempotency-Key` repetida y transferencia a la misma cuenta.
 - Valida el token igual que customers-service (`aud = bank-api`), con 401 y 403 en ProblemDetail. `/actuator/health` es público y la readiness incluye la base.
+
+### ledger-service (E15, BANK-113)
+Depósitos y transferencias 100 % reactivos, en el **puerto 8086**: WebFlux + R2DBC + PostgreSQL (`bank-postgres`, base y usuario `ledger`), sin JPA (sin relaciones perezosas ni cascadas). Servicio nuevo y acotado a propósito: sin SAGA, sin mainframe emulado y sin Kafka (eso ya está probado en accounts-service); el objetivo es el stack reactivo-relacional en sí. La configuración está en `config-repo/ledger-service.yml`.
+
+```bash
+cd ledger-service
+./gradlew bootRun
+curl http://localhost:8086/actuator/health   # "db": UP
+```
+
+- **Flyway (JDBC) + R2DBC conviven contra la misma base** (spike BANK-114): Flyway migra con `spring.flyway.url` (jdbc:) al arrancar; en runtime todo corre por `spring.r2dbc.url` (r2dbc:). Spring Data R2DBC no tiene lazy loading ni cascadas: todo el SQL es explícito.
+- **Transacciones reactivas**: no hay `@Transactional` reactivo gratis — se construye un `TransactionalOperator` sobre `R2dbcTransactionManager` (`R2dbcTxConfig`) y se envuelve la cadena `Mono`/`Flux` con él.
+- **Lock pesimista a mano**: Spring Data R2DBC no tiene `@Lock` como JPA; el `SELECT ... FOR UPDATE` de una transferencia se escribe con `DatabaseClient`, ordenado por id de cuenta (mismo criterio que accounts-service) para no deadlockear con transferencias cruzadas.
+- **Idempotencia** con `Idempotency-Key` + restricción `UNIQUE` en PostgreSQL (`movement.idempotency_key`), mismo patrón que accounts-service pero reactivo (BANK-117/118).
+- Las pruebas usan `StepVerifier` (reactivo) + `@ServiceConnection` sobre un solo `PostgreSQLContainer`: publica a la vez las propiedades JDBC (Flyway) y R2DBC (runtime), sin cablear URLs a mano.
 
 **Abrir una cuenta** (solo asesor): accounts-service consulta a customers-service con el mismo token antes de escribir nada.
 

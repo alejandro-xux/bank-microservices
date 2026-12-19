@@ -12,6 +12,7 @@
 !accounts-service-quarkus
 !notifications-service
 !fraud-service
+!ledger-service
 !api-gateway
 **/build
 **/.gradle
