@@ -12,10 +12,15 @@ COPY .mvn .mvn
 COPY pom.xml pom.xml
 COPY platform-bom platform-bom
 COPY contracts contracts
+COPY config-server config-server
 COPY discovery-server discovery-server
 COPY ledger-service ledger-service
 COPY customers-service customers-service
 COPY accounts-service accounts-service
+COPY notifications-service notifications-service
+COPY api-gateway api-gateway
+COPY accounts-service-quarkus accounts-service-quarkus
+COPY fraud-service fraud-service
 WORKDIR /src
 RUN --mount=type=cache,target=/root/.m2 ./mvnw -q -pl accounts-service -am package -DskipTests \
  && cp accounts-service/target/accounts-service-*.jar /app.jar

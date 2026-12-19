@@ -26,6 +26,7 @@
 	<modules>
 		<module>platform-bom</module>
 		<module>contracts</module>
+		<module>config-server</module>
 		<module>discovery-server</module>
 		<module>ledger-service</module>
 		<module>customers-service</module>

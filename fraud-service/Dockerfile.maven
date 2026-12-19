@@ -15,6 +15,7 @@ COPY .mvn .mvn
 COPY pom.xml pom.xml
 COPY platform-bom platform-bom
 COPY contracts contracts
+COPY config-server config-server
 COPY discovery-server discovery-server
 COPY ledger-service ledger-service
 COPY customers-service customers-service
