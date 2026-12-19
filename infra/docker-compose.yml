@@ -237,6 +237,18 @@ services:
       customers-service: {condition: service_healthy}
       accounts-service: {condition: service_healthy}
 
+  # ledger-service (E15, BANK-115..121): depósitos y transferencias del mismo banco, WebFlux + R2DBC, su propia base
+  # ("ledger", infra/postgres/init.sql) en el mismo PostgreSQL. No depende de customers-service ni de core-banking-mock
+  ledger-service:
+    <<: *servicio
+    build: {context: .., dockerfile: ledger-service/Dockerfile}
+    image: bank-ledger-service:local
+    container_name: bank-ledger-service
+    mem_limit: 512m
+    depends_on:
+      <<: *base
+      postgres: {condition: service_healthy}
+
   notifications-service:
     <<: *servicio
     build: {context: .., dockerfile: notifications-service/Dockerfile}
@@ -311,3 +323,4 @@ services:
       <<: *base
       customers-service: {condition: service_healthy}
       accounts-service: {condition: service_healthy}
+      ledger-service: {condition: service_healthy}

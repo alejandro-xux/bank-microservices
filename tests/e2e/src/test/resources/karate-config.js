@@ -8,7 +8,11 @@ function fn() {
     mailpit: karate.properties['mailpit'] || 'http://localhost:8025',
     // El cliente que recibe en las pruebas (infra/seed-local.sh, DESTINO): su cuenta en soles es 001-0000000003-2
     destinoCustomerId: '08d38a3b-c398-48fb-be36-3d6a1dde7ad2',
-    destinoNumber: '001-0000000003-2'
+    destinoNumber: '001-0000000003-2',
+    // Cuentas de prueba de ledger-service (E15, BANK-121): infra/seed-local.sh las siembra directo en su base
+    // con estos ids fijos (todavía no hay un endpoint para abrir cuentas en ese dominio)
+    ledgerFromId: 1,
+    ledgerToId: 2
   };
   // Un monto que no choca con otras corridas ni con las reglas del mainframe (que miran los céntimos):
   // entero entre 1 y 9 y los céntimos que se pidan, o al azar entre 20 y 89

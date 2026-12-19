@@ -52,5 +52,8 @@ dependencies {
 		api 'com.google.guava:guava:33.7.2-jre'
 		// AMQP de azure-spring-data-cosmos, customers-service (CVE-2026-66274, BANK-112)
 		api 'org.apache.qpid:proton-j:0.35.0'
+		// Autenticación SCRAM de r2dbc-postgresql, ledger-service (CVE-2026-53712, BANK-121)
+		api 'com.ongres.scram:scram-client:3.3'
+		api 'com.ongres.scram:scram-common:3.3'
 	}
 }
