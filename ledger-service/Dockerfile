@@ -1,22 +1,33 @@
 # syntax=docker/dockerfile:1
-# Imagen de ledger-service (E15, BANK-115). Se construye desde la raíz del repo:
+# Imagen de ledger-service, con Maven como build tool (migracion BANK-111). Ver discovery-server/Dockerfile
+# para el porque de copiar platform-bom y contracts aunque ledger-service no use gRPC: el reactor de Maven
+# necesita en disco TODOS los modulos de <modules>, no solo los que este servicio usa.
 #   docker build -f ledger-service/Dockerfile -t bank-ledger-service:local .
-# Dos etapas: la primera compila con el JDK y Gradle; la segunda solo lleva el JRE y la aplicación, sin código
-# fuente ni Gradle. Las bases van fijadas por digest (como las actions por SHA): la misma receta da la misma imagen
 
-# --- Construcción ---------------------------------------------------------------------------------------
+# --- Construccion ---------------------------------------------------------------------------------------
 FROM eclipse-temurin:21-jdk-noble@sha256:a14f6874e06bff96fbb3eba067a30fdb3581cf6ec59e1666b0e32b8635242138 AS build
 WORKDIR /src
-COPY gradle gradle
+COPY mvnw mvnw
+COPY .mvn .mvn
+COPY pom.xml pom.xml
 COPY platform-bom platform-bom
+COPY contracts contracts
+COPY config-server config-server
+COPY discovery-server discovery-server
 COPY ledger-service ledger-service
-WORKDIR /src/ledger-service
-RUN --mount=type=cache,target=/root/.gradle ./gradlew bootJar --no-daemon -q \
- && cp build/libs/ledger-service-*.jar /app.jar
+COPY customers-service customers-service
+COPY accounts-service accounts-service
+COPY notifications-service notifications-service
+COPY api-gateway api-gateway
+COPY accounts-service-quarkus accounts-service-quarkus
+COPY fraud-service fraud-service
+WORKDIR /src
+RUN --mount=type=cache,target=/root/.m2 ./mvnw -q -pl ledger-service -am package -DskipTests \
+ && cp ledger-service/target/ledger-service-*.jar /app.jar
 WORKDIR /
 RUN java -Djarmode=tools -jar /app.jar extract --layers --destination /extracted
 
-# --- Ejecución ------------------------------------------------------------------------------------------
+# --- Ejecucion ------------------------------------------------------------------------------------------
 FROM eclipse-temurin:21-jre-noble@sha256:db4cf61361c5cea7f09b6bbfecfc909f5be488e00f8fb03a17c4426df1e05a25
 RUN groupadd --system --gid 10001 bank && useradd --system --uid 10001 --gid bank --no-create-home bank
 WORKDIR /app
