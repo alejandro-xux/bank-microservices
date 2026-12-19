@@ -3,6 +3,10 @@
 build/
 !gradle/wrapper/gradle-wrapper.jar
 
+# Maven (spike de migración)
+target/
+.mvn/wrapper/maven-wrapper.jar
+
 # IntelliJ
 .idea/
 *.iml
