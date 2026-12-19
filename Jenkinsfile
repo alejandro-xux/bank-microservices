@@ -196,8 +196,10 @@ pipeline {
                         # módulo, ya en target/ (Maven) en vez de build/
                         sed -i 's|sonar-inputs/sonar-\\([a-z-]*\\)/|\\1/target/|' sonar-project.properties
                         # A diferencia de Gradle (una ./gradlew por módulo para no chocar compilando el mismo
-                        # contracts en paralelo), los 10 módulos comparten un solo repositorio local de Maven
-                        ./mvnw -q -B dependency:go-offline
+                        # contracts en paralelo), los 10 módulos comparten un solo repositorio local de Maven.
+                        # Coordenadas completas, no el alias dependency:go-offline: en un agente con ~/.m2 nuevo,
+                        # resolver el prefijo "dependency" falla con "No plugin found for prefix" (visto en CI real)
+                        ./mvnw -q -B org.apache.maven.plugins:maven-dependency-plugin:3.11.0:go-offline
                         echo "sonar.java.libraries=$HOME/.m2/repository/**/*.jar" >> sonar-project.properties
                         echo "sonar.java.test.libraries=$HOME/.m2/repository/**/*.jar" >> sonar-project.properties
 

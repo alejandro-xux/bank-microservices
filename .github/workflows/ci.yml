@@ -112,7 +112,10 @@ jobs:
       # hizo el job test) y apuntar sonar.java.libraries/test.libraries a ~/.m2 entero
       - name: Dependencias (un solo repositorio local para los 10 módulos)
         run: |
-          ./mvnw -q -B dependency:go-offline
+          # El alias dependency:go-offline necesita resolver el prefijo "dependency" contra el grupo de plugins de
+          # Maven Central, algo que un ~/.m2 recién creado (el de este runner) no puede hacer sin más: "No plugin
+          # found for prefix 'dependency'". Con las coordenadas completas no hay prefijo que resolver
+          ./mvnw -q -B org.apache.maven.plugins:maven-dependency-plugin:3.11.0:go-offline
           {
             echo "sonar.java.libraries=$HOME/.m2/repository/**/*.jar"
             echo "sonar.java.test.libraries=$HOME/.m2/repository/**/*.jar"
