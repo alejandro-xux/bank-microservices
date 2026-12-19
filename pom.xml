@@ -32,5 +32,6 @@
 		<module>accounts-service</module>
 		<module>notifications-service</module>
 		<module>api-gateway</module>
+		<module>accounts-service-quarkus</module>
 	</modules>
 </project>
