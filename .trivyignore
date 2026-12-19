@@ -2,4 +2,4 @@
 # que ya tenga arreglo; lo normal es subir la base o la dependencia (platform-bom), no agregar una línea aquí.
 # Si hace falta, una línea por CVE con su motivo y la fecha en que se vuelve a revisar:
 #   CVE-AAAA-NNNNN   # motivo (por qué no aplica o por qué no se puede subir todavía) · revisar: AAAA-MM-DD
-# Hoy no hay ninguna
+CVE-2026-150246   # login/passwd: shadow 4ubuntu3.4 ya tiene el arreglo pero eclipse-temurin:*-noble aún trae 4ubuntu3.2; contenedores corren UID 10001 sin shell de login (BANK-112) · revisar: 2026-12-26
