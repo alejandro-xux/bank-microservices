@@ -31,5 +31,6 @@
 		<module>customers-service</module>
 		<module>accounts-service</module>
 		<module>notifications-service</module>
+		<module>api-gateway</module>
 	</modules>
 </project>
