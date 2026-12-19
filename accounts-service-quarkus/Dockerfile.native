@@ -16,7 +16,7 @@ RUN --mount=type=cache,target=/root/.gradle ./gradlew build -x test --no-daemon 
     -Dquarkus.native.enabled=true -Dquarkus.native.sources-only=true -Dquarkus.package.jar.enabled=false
 
 # --- 2. El binario: Mandrel 25, la versión que pide Quarkus 3.40 (con la biblioteca de clases del JDK 25) ---------
-FROM quay.io/quarkus/ubi9-quarkus-mandrel-builder-image:jdk-25@sha256:bfea64bfc6e86d4bbb8f301ac227a4da08e5778c8d3b93b1e10ef3c35d16e32c AS native
+FROM quay.io/quarkus/ubi9-quarkus-mandrel-builder-image:jdk-25@sha256:321e89a847d419f671c2ccab0ec572262ef48858cfb72174f18d2e0bc01e1a20 AS native
 COPY --from=sources --chown=quarkus:quarkus /src/accounts-service-quarkus/build/native-sources /code
 WORKDIR /code
 # El análisis de native-image es lo que más memoria usa: 5 GB de heap (medido en el spike: pico de 6.3 GB de RSS).
