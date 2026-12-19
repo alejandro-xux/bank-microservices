@@ -16,3 +16,8 @@ REVOKE ALL ON DATABASE notifications FROM PUBLIC;
 CREATE ROLE fraud LOGIN PASSWORD 'fraud-local';
 CREATE DATABASE fraud OWNER fraud;
 REVOKE ALL ON DATABASE fraud FROM PUBLIC;
+
+-- ledger-service (E15, BANK-115): depósitos y transferencias con WebFlux + R2DBC
+CREATE ROLE ledger LOGIN PASSWORD 'ledger-local';
+CREATE DATABASE ledger OWNER ledger;
+REVOKE ALL ON DATABASE ledger FROM PUBLIC;

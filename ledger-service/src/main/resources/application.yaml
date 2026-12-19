@@ -1,0 +1,9 @@
+spring:
+  application:
+    # Con este nombre pide su configuración al config-server (config-repo/ledger-service.yml)
+    name: ledger-service
+  config:
+    import: optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}
+  cloud:
+    config:
+      fail-fast: true

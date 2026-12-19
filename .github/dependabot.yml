@@ -10,6 +10,7 @@ updates:
       - /contracts
       - /customers-service
       - /accounts-service
+      - /ledger-service
       - /notifications-service
       - /api-gateway
       - /config-server
@@ -68,6 +69,7 @@ updates:
       - /accounts-service-quarkus
       - /fraud-service
       - /notifications-service
+      - /ledger-service
       - /api-gateway
       - /infra/core-banking-mock
     schedule:

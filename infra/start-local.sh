@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Levanta el entorno local en orden y espera a que cada pieza esté sana (BANK-49):
 #   Docker (Redis, PostgreSQL, Keycloak, Kafka, Mailpit y el mainframe emulado) → config-server → discovery-server → customers-service
-#   → accounts-service → notifications-service → api-gateway
+#   → accounts-service → ledger-service → notifications-service → api-gateway
 # Uso: infra/start-local.sh                los servicios con bootRun (para desarrollar: cambias código y reinicias uno)
 #      infra/start-local.sh --containers   los servicios también en contenedores, como en producción (BANK-93)
 # Apagar: infra/stop-local.sh [--containers] [--all]
@@ -109,6 +109,7 @@ else
   start discovery-server 8761 /actuator/health
   start customers-service 8081 /actuator/health/liveness
   start accounts-service 8082 /actuator/health/readiness
+  start ledger-service 8086 /actuator/health/readiness
   start notifications-service 8083 /actuator/health/readiness
   start api-gateway 8080 /actuator/health/liveness
   GATEWAY_LOG="$LOGS/api-gateway.log"
@@ -158,6 +159,7 @@ cat <<EOF
    Swagger         $SWAGGER
    Avisos          notifications-service :8083 (sin API; consume bank.transfers.v1)
    Eureka          http://localhost:8761
+   Ledger          http://localhost:8086/actuator/health/readiness  (E15, sin tráfico del gateway todavía)
    Config          $CONFIG
    Keycloak        http://localhost:8180/admin  (admin / admin)
    Kafka           localhost:9094  (topics bank.transfers.v1 y bank.transfers.v1.DLT)
