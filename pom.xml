@@ -30,5 +30,6 @@
 		<module>ledger-service</module>
 		<module>customers-service</module>
 		<module>accounts-service</module>
+		<module>notifications-service</module>
 	</modules>
 </project>
