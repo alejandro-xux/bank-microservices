@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Construye las imágenes de los 6 servicios (BANK-92) y revisa cada una: usuario sin privilegios, HEALTHCHECK y
+# Construye las imágenes de los servicios (BANK-92, BANK-121) y revisa cada una: usuario sin privilegios, HEALTHCHECK y
 # ningún secreto en sus capas ni en su configuración. Termina con error si alguna revisión falla.
 # Uso: infra/build-images.sh                    construye todas y las revisa
 #      infra/build-images.sh accounts-service   solo esa
@@ -7,7 +7,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SERVICES=(config-server discovery-server customers-service accounts-service accounts-service-quarkus notifications-service api-gateway)
+SERVICES=(config-server discovery-server customers-service accounts-service accounts-service-quarkus notifications-service ledger-service api-gateway)
 UID_EXPECTED=10001
 # Nombres que no pueden aparecer con un valor dentro de una imagen: las credenciales llegan al correr, por variables
 SECRET_PATTERN='COSMOS_KEY|COSMOS_ENDPOINT|CLIENT_SECRET|PASSWORD|SONAR_TOKEN|AccountKey='

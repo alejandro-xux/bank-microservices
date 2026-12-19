@@ -155,11 +155,11 @@ fi
 cat <<EOF
 
 ✅ Entorno local listo
-   API (gateway)   http://localhost:8080/api/customers/...  /api/accounts/...  /api/transfers
+   API (gateway)   http://localhost:8080/api/customers/...  /api/accounts/...  /api/transfers  /api/ledger/...
    Swagger         $SWAGGER
    Avisos          notifications-service :8083 (sin API; consume bank.transfers.v1)
    Eureka          http://localhost:8761
-   Ledger          http://localhost:8086/actuator/health/readiness  (E15, sin tráfico del gateway todavía)
+   Ledger          http://localhost:8086/actuator/health/readiness  (E15, por el gateway: /api/ledger/accounts/{id}/deposits, /api/ledger/transfers)
    Config          $CONFIG
    Keycloak        http://localhost:8180/admin  (admin / admin)
    Kafka           localhost:9094  (topics bank.transfers.v1 y bank.transfers.v1.DLT)

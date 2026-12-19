@@ -143,7 +143,7 @@ docker exec bank-postgres psql -U fraud -d fraud -c "SELECT reviewed_at, transfe
 - Pruebas: `./gradlew test` (`@QuarkusTest` con PostgreSQL y Kafka de Testcontainers). Las mismas clases corren contra el binario con `@QuarkusIntegrationTest` (`src/native-test`, tarea `testNative`). Esa prueba solo corre en Linux: en la Mac el binario es para Linux. La corre el workflow `native.yml`, junto con la imagen (hadolint, usuario, HEALTHCHECK, Trivy), cuando cambian fraud-service, contracts o el BOM, en main, cada noche y a mano. No va en cada PR.
 - La imagen es de tres etapas: Temurin arma las fuentes nativas, Mandrel 25 compila el binario y la imagen final es `ubi9-quarkus-micro-image`, sin JVM ni curl. Por eso el HEALTHCHECK usa bash `/dev/tcp`.
 
-### Datos de prueba (BANK-75)
+### Datos de prueba (BANK-75, BANK-121)
 Si la base de accounts está vacía (primer arranque o después de `--all`), `start-local.sh` corre `infra/seed-local.sh`, que abre por la API, como un asesor, las cuentas con las que probamos:
 
 | Número | Cliente | Moneda | Saldo inicial |
@@ -152,6 +152,13 @@ Si la base de accounts está vacía (primer arranque o después de `--all`), `st
 | `001-0000000002-4` | Ana | USD | 250.00 |
 | `001-0000000003-2` | cliente destino (`08d38a3b-…`) | PEN | 370.00 |
 | `001-0000000004-0` | Ana | USD | 0.00 |
+
+Y, directo en la base de ledger-service (ese dominio todavía no tiene un endpoint para abrir cuentas):
+
+| Id | Moneda | Saldo inicial |
+|---|---|---|
+| `1` | PEN | 1000.00 |
+| `2` | PEN | 500.00 |
 
 ```bash
 infra/seed-local.sh --show                          # número → id (los ids cambian cada vez que la base empieza de cero)
@@ -350,21 +357,6 @@ curl http://localhost:8082/actuator/health   # "db": UP
 - La base impide lo que no debe pasar aunque el código falle: saldo negativo, `Idempotency-Key` repetida y transferencia a la misma cuenta.
 - Valida el token igual que customers-service (`aud = bank-api`), con 401 y 403 en ProblemDetail. `/actuator/health` es público y la readiness incluye la base.
 
-### ledger-service (E15, BANK-113)
-Depósitos y transferencias 100 % reactivos, en el **puerto 8086**: WebFlux + R2DBC + PostgreSQL (`bank-postgres`, base y usuario `ledger`), sin JPA (sin relaciones perezosas ni cascadas). Servicio nuevo y acotado a propósito: sin SAGA, sin mainframe emulado y sin Kafka (eso ya está probado en accounts-service); el objetivo es el stack reactivo-relacional en sí. La configuración está en `config-repo/ledger-service.yml`.
-
-```bash
-cd ledger-service
-./gradlew bootRun
-curl http://localhost:8086/actuator/health   # "db": UP
-```
-
-- **Flyway (JDBC) + R2DBC conviven contra la misma base** (spike BANK-114): Flyway migra con `spring.flyway.url` (jdbc:) al arrancar; en runtime todo corre por `spring.r2dbc.url` (r2dbc:). Spring Data R2DBC no tiene lazy loading ni cascadas: todo el SQL es explícito.
-- **Transacciones reactivas**: no hay `@Transactional` reactivo gratis — se construye un `TransactionalOperator` sobre `R2dbcTransactionManager` (`R2dbcTxConfig`) y se envuelve la cadena `Mono`/`Flux` con él.
-- **Lock pesimista a mano**: Spring Data R2DBC no tiene `@Lock` como JPA; el `SELECT ... FOR UPDATE` de una transferencia se escribe con `DatabaseClient`, ordenado por id de cuenta (mismo criterio que accounts-service) para no deadlockear con transferencias cruzadas.
-- **Idempotencia** con `Idempotency-Key` + restricción `UNIQUE` en PostgreSQL (`movement.idempotency_key`), mismo patrón que accounts-service pero reactivo (BANK-117/118).
-- Las pruebas usan `StepVerifier` (reactivo) + `@ServiceConnection` sobre un solo `PostgreSQLContainer`: publica a la vez las propiedades JDBC (Flyway) y R2DBC (runtime), sin cablear URLs a mano.
-
 **Abrir una cuenta** (solo asesor): accounts-service consulta a customers-service con el mismo token antes de escribir nada.
 
 ```bash
@@ -485,6 +477,50 @@ relay (cada 500 ms, lotes de 100) ─▶ Kafka (acks=all) ─▶ marca la fila c
 - El vínculo entre cuenta de acceso y cliente no se copia en accounts-service: se pregunta cada vez, porque el asesor puede cambiarlo (BANK-48).
 - Si customers-service no responde, las consultas de un cliente devuelven 503 (las del asesor no dependen de él). Cuando vuelve, accounts-service lo encuentra en un par de segundos: el canal gRPC apunta a una dirección fija y se reconecta solo. Con Feign y Eureka tardaba ~1 minuto, por la copia de Eureka y la caché del load balancer.
 
+### ledger-service (E15, BANK-113..121)
+Depósitos y transferencias 100 % reactivos, en el **puerto 8086**: WebFlux + R2DBC + PostgreSQL (`bank-postgres`, base y usuario `ledger`), sin JPA (sin relaciones perezosas ni cascadas). Servicio nuevo y acotado a propósito: sin SAGA, sin mainframe emulado y sin Kafka (eso ya está probado en accounts-service); el objetivo es el stack reactivo-relacional en sí. Sin endpoint para abrir cuentas (fuera del alcance de E15): las de prueba las siembra `infra/seed-local.sh` directo en la base. La configuración está en `config-repo/ledger-service.yml`.
+
+```bash
+cd ledger-service
+./gradlew bootRun
+curl http://localhost:8086/actuator/health   # "db": UP
+```
+
+- **Flyway (JDBC) + R2DBC conviven contra la misma base** (spike BANK-114): Flyway migra con `spring.flyway.url` (jdbc:) al arrancar; en runtime todo corre por `spring.r2dbc.url` (r2dbc:). Spring Data R2DBC no tiene lazy loading ni cascadas: todo el SQL es explícito.
+- **Transacciones reactivas**: no hay `@Transactional` reactivo gratis — se construye un `TransactionalOperator` sobre `R2dbcTransactionManager` (`R2dbcTxConfig`) y se envuelve la cadena `Mono`/`Flux` con él.
+- **Lock pesimista a mano**: Spring Data R2DBC no tiene `@Lock` como JPA; el `SELECT ... FOR UPDATE` de una transferencia se escribe con `DatabaseClient`, ordenado por id de cuenta (mismo criterio que accounts-service) para no deadlockear con transferencias cruzadas.
+- **Idempotencia** con `Idempotency-Key` + restricción `UNIQUE` en PostgreSQL (`movement.idempotency_key`), mismo patrón que accounts-service pero reactivo (BANK-117/118).
+- Sin roles todavía (BANK-116): cualquier token válido puede operar cualquier cuenta — E15 no modela dueño ni cliente, solo el stack reactivo-relacional.
+- Las pruebas usan `StepVerifier` (reactivo) + `@ServiceConnection` sobre un solo `PostgreSQLContainer`: publica a la vez las propiedades JDBC (Flyway) y R2DBC (runtime), sin cablear URLs a mano.
+
+**Depósito e historial** (BANK-117/119): el saldo viaja como texto con 2 decimales, como en accounts-service; la paginación es `LIMIT`/`OFFSET` nativo de R2DBC (sin N+1, `Movement` no tiene joins).
+
+```bash
+curl -X POST http://localhost:8086/accounts/1/deposits -H "Authorization: Bearer $TOKEN" \
+  -H "Idempotency-Key: $(uuidgen)" -H 'Content-Type: application/json' -d '{"amount":"50.00"}'
+# 201, balanceAfter con el saldo nuevo
+
+curl http://localhost:8086/accounts/1/movements?page=0&size=20 -H "Authorization: Bearer $TOKEN"
+# el más reciente primero, con el total y la página
+```
+
+- Reintento con la misma `Idempotency-Key` y el mismo monto → mismo movimiento, `Idempotent-Replayed: true`, sin sumar de nuevo. Misma clave con otro monto → 409. Doble clic simultáneo → una sola vez (`UNIQUE` en `movement.idempotency_key`).
+
+**Transferir** (BANK-118), mismo banco, entre dos cuentas que ya existen:
+
+```bash
+curl -X POST http://localhost:8086/transfers -H "Authorization: Bearer $TOKEN" \
+  -H "Idempotency-Key: $(uuidgen)" -H 'Content-Type: application/json' \
+  -d '{"fromAccountId":1,"toAccountId":2,"amount":"25.00"}'
+# 201, balanceAfter de las dos cuentas
+```
+
+- Las dos cuentas se bloquean (`SELECT ... FOR UPDATE`) siempre en el mismo orden, el id menor primero: dos transferencias cruzadas (1→2 y 2→1) no se bloquean entre sí (verificado con 40 transferencias concurrentes, BANK-118).
+- Fondos insuficientes → 422; misma cuenta de origen y destino → 400; cuenta inexistente → 404.
+- No hay una tabla `transfer` aparte: una transferencia es un débito y un crédito (dos filas en `movement`) con la misma `Idempotency-Key`, una por cuenta.
+
+**Por el gateway** (BANK-120): `/api/ledger/**` → `lb://ledger-service`, con `StripPrefix=2` (quita `/api` y `/ledger`: a diferencia de accounts/customers, el recurso externo "ledger" no es el path que expone el servicio, que sigue siendo `/accounts/**` y `/transfers`). Rate limit y circuito propios ("ledger"), igual patrón que accounts/customers.
+
 ### notifications-service
 Avisa al cliente de lo que pasa en sus cuentas, a partir de los eventos de Kafka (E7). No tiene API pública ni ruta en el gateway: solo actuator en el puerto **8083** (`/actuator/health`).
 
@@ -557,7 +593,7 @@ open build/reports/cucumber/transferencias.html   # el reporte: cada paso en ver
 Para un escenario nuevo, se escribe el texto en el `.feature` y, si usa una frase nueva, su paso en `bdd/TransferenciaSteps.java`. Los montos se escriben como en la API (`104.13`).
 
 ### CI (GitHub Actions, BANK-83)
-Cada PR a `main` corre `.github/workflows/ci.yml`: las pruebas de los 7 módulos en paralelo, en una máquina Linux de GitHub, con la caché de Gradle. Tarda unos 3 minutos. **No se puede mergear si el check `ci-ok` no está en verde**: es lo que exige la ruleset `protect-main`.
+Cada PR a `main` corre `.github/workflows/ci.yml`: las pruebas de los 10 módulos en paralelo, en una máquina Linux de GitHub, con la caché de Gradle. Tarda unos 3 minutos. **No se puede mergear si el check `ci-ok` no está en verde**: es lo que exige la ruleset `protect-main`.
 
 - **Por qué falló:** en el PR, *Checks → ci* → el job del módulo en rojo. El resumen dice cuántas pruebas corrieron, cuáles fallaron y con qué mensaje (lo arma `.github/scripts/test-summary.py` leyendo los XML). Los reportes HTML completos quedan como artifact `reportes-<módulo>` por 7 días.
 - **Pasa en tu Mac y falla en la CI:** la CI corre en Linux, y hay diferencias reales. La primera que encontró: allí `Instant.now()` tiene nanosegundos y PostgreSQL guarda microsegundos, así que toda fecha que se guarda pasa por `Timestamps.now()`.

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Revisa con Trivy las imágenes de los servicios (BANK-95, decisión D7): bloquea con cualquier CRITICAL o HIGH que ya
-# tenga arreglo y no esté aceptado en .trivyignore; el resto se muestra pero no bloquea. Imprime una tabla en Markdown
-# (la CI la pone en el resumen del PR).
-# Uso: infra/scan-images.sh                      las 6 imágenes bank-<servicio>:local
+# Revisa con Trivy las imágenes de los servicios (BANK-95, decisión D7; BANK-121): bloquea con cualquier CRITICAL o
+# HIGH que ya tenga arreglo y no esté aceptado en .trivyignore; el resto se muestra pero no bloquea. Imprime una tabla
+# en Markdown (la CI la pone en el resumen del PR).
+# Uso: infra/scan-images.sh                      las imágenes bank-<servicio>:local de todos los servicios
 #      infra/scan-images.sh bank-accounts-service:local
 # En la CI se usa el binario de Trivy (TRIVY_BIN=/ruta/trivy); en la Mac, su imagen de Docker
 set -euo pipefail
@@ -11,7 +11,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TRIVY_IMAGE=aquasec/trivy:0.75.0
 images=("$@")
 [ ${#images[@]} -eq 0 ] && images=(bank-config-server:local bank-discovery-server:local bank-customers-service:local
-  bank-accounts-service:local bank-accounts-service-quarkus:local bank-notifications-service:local bank-api-gateway:local)
+  bank-accounts-service:local bank-accounts-service-quarkus:local bank-notifications-service:local bank-ledger-service:local bank-api-gateway:local)
 
 reports=$(mktemp -d)
 trap 'rm -rf "$reports"' EXIT
