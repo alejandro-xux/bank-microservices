@@ -40,10 +40,10 @@ class SecurityConfigTest extends PostgresIntegrationTest {
 
 	@Test
 	void conJwtSimuladoLaPeticionPasaLaSeguridad() {
-		// No hay todavía un controlador en /accounts/1 (BANK-117/118): el 404, no 401/403, confirma
-		// que el filtro de seguridad dejó pasar la petición autenticada
+		// Una cuenta que nunca existe (BANK-119 ya tiene GET /accounts/{id} real): el 404, no 401/403,
+		// confirma que el filtro de seguridad dejó pasar la petición autenticada hasta el controlador
 		webTestClient.mutateWith(mockJwt())
-				.get().uri("/accounts/1")
+				.get().uri("/accounts/999999999")
 				.exchange()
 				.expectStatus().isNotFound();
 	}
