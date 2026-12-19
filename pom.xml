@@ -33,5 +33,6 @@
 		<module>notifications-service</module>
 		<module>api-gateway</module>
 		<module>accounts-service-quarkus</module>
+		<module>fraud-service</module>
 	</modules>
 </project>
