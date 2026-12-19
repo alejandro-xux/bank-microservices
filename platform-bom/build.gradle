@@ -43,10 +43,14 @@ dependencies {
 		api 'org.freemarker:freemarker:2.3.35'
 		// Compresión del cliente de Kafka (accounts, notifications)
 		api 'at.yawk.lz4:lz4-java:1.11.4'
+		// Compresión snappy del cliente de Kafka (CVE-2026-93451, CVE-2026-108106, BANK-112)
+		api 'org.xerial.snappy:snappy-java:1.1.10.9'
 		// Cliente HTTP de Spring Cloud (Eureka, config) y de Azure
 		api 'org.apache.httpcomponents.core5:httpcore5:5.4.3'
 		api 'org.apache.httpcomponents.core5:httpcore5-h2:5.4.3'
 		// Transitiva de gRPC/protobuf (CVE-2026-102554, BANK-112)
 		api 'com.google.guava:guava:33.7.2-jre'
+		// AMQP de azure-spring-data-cosmos, customers-service (CVE-2026-66274, BANK-112)
+		api 'org.apache.qpid:proton-j:0.35.0'
 	}
 }
