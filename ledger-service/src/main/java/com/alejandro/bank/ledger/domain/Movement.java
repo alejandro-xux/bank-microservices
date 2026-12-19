@@ -19,8 +19,10 @@ public record Movement(
 		@Column("request_hash") String requestHash,
 		@Column("created_at") Instant createdAt
 ) {
-	public static Movement deposit(Long accountId, BigDecimal amount, BigDecimal balanceAfter,
-									String idempotencyKey, String requestHash) {
+	// amount siempre en magnitud positiva; la dirección la da la cuenta a la que queda asociado el
+	// movimiento (en una transferencia, el origen y el destino tienen cada uno el suyo, BANK-118)
+	public static Movement create(Long accountId, BigDecimal amount, BigDecimal balanceAfter,
+								   String idempotencyKey, String requestHash) {
 		return new Movement(null, accountId, amount, balanceAfter, idempotencyKey, requestHash, Instant.now());
 	}
 
