@@ -28,5 +28,6 @@
 		<module>contracts</module>
 		<module>discovery-server</module>
 		<module>ledger-service</module>
+		<module>customers-service</module>
 	</modules>
 </project>
