@@ -29,5 +29,6 @@
 		<module>discovery-server</module>
 		<module>ledger-service</module>
 		<module>customers-service</module>
+		<module>accounts-service</module>
 	</modules>
 </project>
