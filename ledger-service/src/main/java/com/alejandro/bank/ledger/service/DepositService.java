@@ -43,7 +43,7 @@ public class DepositService {
 	private Mono<Result> executeDeposit(Long accountId, BigDecimal amount, String idempotencyKey, String hash) {
 		Mono<Result> work = accountDao.credit(accountId, amount)
 				.flatMap(newBalance -> movementRepository.save(
-						Movement.deposit(accountId, amount, newBalance, idempotencyKey, hash)))
+						Movement.create(accountId, amount, newBalance, idempotencyKey, hash)))
 				.map(movement -> new Result(movement, false));
 
 		return txOperator.transactional(work)

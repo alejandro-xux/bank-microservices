@@ -2,6 +2,8 @@ package com.alejandro.bank.ledger.web;
 
 import com.alejandro.bank.ledger.exception.AccountNotFoundException;
 import com.alejandro.bank.ledger.exception.IdempotencyKeyConflictException;
+import com.alejandro.bank.ledger.exception.InsufficientFundsException;
+import com.alejandro.bank.ledger.exception.SameAccountException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -72,6 +74,22 @@ public class GlobalExceptionHandler {
 	public ProblemDetail handleIdempotencyConflict(IdempotencyKeyConflictException ex) {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
 		problem.setTitle("Idempotency-Key en conflicto");
+		return problem;
+	}
+
+	// 400: transferir a la misma cuenta
+	@ExceptionHandler(SameAccountException.class)
+	public ProblemDetail handleSameAccount(SameAccountException ex) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+		problem.setTitle("Datos inválidos");
+		return problem;
+	}
+
+	// 422: fondos insuficientes en la cuenta de origen
+	@ExceptionHandler(InsufficientFundsException.class)
+	public ProblemDetail handleInsufficientFunds(InsufficientFundsException ex) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
+		problem.setTitle("Fondos insuficientes");
 		return problem;
 	}
 }
