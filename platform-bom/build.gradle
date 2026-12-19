@@ -46,5 +46,7 @@ dependencies {
 		// Cliente HTTP de Spring Cloud (Eureka, config) y de Azure
 		api 'org.apache.httpcomponents.core5:httpcore5:5.4.3'
 		api 'org.apache.httpcomponents.core5:httpcore5-h2:5.4.3'
+		// Transitiva de gRPC/protobuf (CVE-2026-102554, BANK-112)
+		api 'com.google.guava:guava:33.7.2-jre'
 	}
 }
