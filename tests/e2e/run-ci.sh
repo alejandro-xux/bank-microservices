@@ -69,4 +69,4 @@ ACCOUNTS_URL="$GATEWAY/api" "$ROOT/infra/seed-local.sh" --if-empty
 
 step "Karate"
 cd "$ROOT/tests/e2e"
-./gradlew test --no-daemon
+./mvnw test

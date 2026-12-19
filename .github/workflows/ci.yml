@@ -1,7 +1,7 @@
-# CI de bank-microservices (BANK-83, medida en el spike BANK-82). Cada PR a main corre las pruebas de los 7 módulos en
-# paralelo, y protect-main exige el check ci-ok para mergear. Cada módulo es un proyecto Gradle propio (con
-# includeBuild de platform-bom y contracts), así que se prueba completo en su job: siempre todos, porque un cambio en
-# contracts o en el BOM afecta a los demás
+# CI de bank-microservices (BANK-83, medida en el spike BANK-82; Maven desde BANK-111). Cada PR a main corre las
+# pruebas de los 10 módulos en paralelo, y protect-main exige el check ci-ok para mergear. Todos son módulos de un
+# mismo reactor Maven (platform-bom y contracts incluidos), así que se prueba completo en su job con -am: siempre
+# todos, porque un cambio en contracts o en el BOM afecta a los demás
 name: ci
 
 on:
@@ -44,33 +44,34 @@ jobs:
       # Versiones fijadas por commit (un tag se puede mover); Dependabot las actualiza (BANK-85)
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # cache: maven cachea ~/.m2/repository entre corridas, con la misma clave (hash de los pom.xml) para los
+      # 10 jobs de la matriz: el primero en terminar la escribe, los demás la leen (como la de Gradle antes)
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin
           java-version: '21'
+          cache: maven
 
-      # Caché de Gradle: solo la escribe main y los PR la leen (spike: 3:33 en frío, 2:51 en caliente)
-      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
-
+      # -am: construye también las dependencias del reactor (platform-bom, contracts) antes de probar el módulo.
       # Las imágenes de Testcontainers las baja cada prueba al arrancar (4-13 s por módulo, no vale cachearlas)
       - name: Pruebas
-        working-directory: ${{ matrix.module }}
-        run: ./gradlew test --no-daemon
+        run: ./mvnw -B -pl ${{ matrix.module }} -am test
 
       - name: Resumen
         if: always()
         run: python3 -I .github/scripts/test-summary.py "${{ matrix.module }}" >> "$GITHUB_STEP_SUMMARY"
 
-      # Lo que necesita el análisis único de Sonar (BANK-84): clases de main y de pruebas, y la cobertura de JaCoCo
+      # Lo que necesita el análisis único de Sonar (BANK-84): clases de main y de pruebas, y la cobertura de JaCoCo.
+      # Una sola ruta de XML para los 10 módulos (jacoco-maven-plugin siempre escribe jacoco.xml, a diferencia de
+      # Gradle, que lo llamaba distinto en los módulos Quarkus): simplifica sonar-project.properties
       - name: Insumos para Sonar
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sonar-${{ matrix.module }}
           path: |
-            ${{ matrix.module }}/build/classes/java/main
-            ${{ matrix.module }}/build/classes/java/test
-            ${{ matrix.module }}/build/reports/jacoco/test/jacocoTestReport.xml
-            ${{ matrix.module }}/build/reports/jacoco/test/jacoco.xml
+            ${{ matrix.module }}/target/classes
+            ${{ matrix.module }}/target/test-classes
+            ${{ matrix.module }}/target/site/jacoco/jacoco.xml
           retention-days: 1
 
       - name: Reportes de pruebas
@@ -78,11 +79,11 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reportes-${{ matrix.module }}
-          path: ${{ matrix.module }}/build/reports/tests/
+          path: ${{ matrix.module }}/target/surefire-reports/
           retention-days: 7
 
   # SonarCloud (BANK-84, spike BANK-82 Q5): UN análisis del repo entero cuando las pruebas pasaron. La configuración
-  # está en sonar-project.properties; este job solo le agrega las rutas de los jars, que dependen de esta máquina.
+  # está en sonar-project.properties; este job solo le agrega la ruta de los jars, que depende de esta máquina.
   # No corre si el PR viene de un fork o de Dependabot: GitHub no les pasa los secrets (sin SONAR_TOKEN fallaría)
   sonar:
     name: sonar
@@ -103,21 +104,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: maven
 
-      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
-
-      # Las rutas de los jars de cada módulo en esta máquina (tarea sonarLibraries de gradle/quality.gradle), UNO POR UNO:
-      # en paralelo, cinco builds compilaban a la vez el mismo contracts (includeBuild) en la misma carpeta y chocaban.
-      # Se agregan a sonar-project.properties (solo en esta copia del repo): son ~125 KB, y como argumento de la action
-      # pasarían por una sola variable de entorno, que Linux corta en 128 KB
-      - name: Dependencias de cada módulo
+      # Con Maven, a diferencia de Gradle, no hace falta descubrir las rutas de los jars módulo por módulo (la tarea
+      # sonarLibraries de gradle/quality.gradle, que corría ./gradlew una vez por módulo): los 10 módulos del reactor
+      # comparten un solo repositorio local. Alcanza con bajar las dependencias (sin compilar ni probar, eso ya lo
+      # hizo el job test) y apuntar sonar.java.libraries/test.libraries a ~/.m2 entero
+      - name: Dependencias (un solo repositorio local para los 10 módulos)
         run: |
-          modules="contracts customers-service accounts-service accounts-service-quarkus notifications-service fraud-service ledger-service api-gateway config-server discovery-server"
-          for m in $modules; do (cd "$m" && ./gradlew -q sonarLibraries --no-daemon); done
-          # El echo cierra la última ruta de cada módulo: sin él se pegaba con la primera del siguiente
-          join() { for m in $modules; do tr ',' '\n' < "$m/build/sonar/$1"; echo; done | grep . | sort -u | paste -sd, -; }
-          echo "sonar.java.libraries=$(join libraries.txt)" >> sonar-project.properties
-          echo "sonar.java.test.libraries=$(join test-libraries.txt)" >> sonar-project.properties
+          ./mvnw -q -B dependency:go-offline
+          {
+            echo "sonar.java.libraries=$HOME/.m2/repository/**/*.jar"
+            echo "sonar.java.test.libraries=$HOME/.m2/repository/**/*.jar"
+          } >> sonar-project.properties
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -287,12 +286,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # tests/e2e es un proyecto Maven standalone (no esta en el reactor de los servicios, igual que antes con
+      # Gradle): su propio mvnw baja Karate aparte
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin
           java-version: '21'
-
-      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+          cache: maven
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -327,14 +327,14 @@ jobs:
         run: |
           python3 -I - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
           import json, pathlib
-          summary = pathlib.Path("tests/e2e/build/karate-reports/karate-summary-json.txt")
+          summary = pathlib.Path("tests/e2e/target/karate-reports/karate-summary-json.txt")
           if not summary.exists():
               print("### E2E (accounts: ${{ matrix.accounts }})\n\nKarate no llegó a correr: ver el paso anterior y los logs de los contenedores (artifact e2e-logs)")
               raise SystemExit
           data = json.loads(summary.read_text())
           print(f"### E2E (accounts: ${{ matrix.accounts }}): {data['scenariosPassed']} escenarios pasaron, {data['scenariosfailed']} fallaron "
                 f"({data['elapsedTime'] / 1000:.1f} s)\n")
-          for report in pathlib.Path("tests/e2e/build/karate-reports").glob("*.karate-json.txt"):
+          for report in pathlib.Path("tests/e2e/target/karate-reports").glob("*.karate-json.txt"):
               for scenario in json.loads(report.read_text()).get("scenarioResults", []):
                   if scenario.get("failed"):
                       print(f"- ✗ **{scenario['name']}**: {str(scenario.get('error', ''))[:300]}")
@@ -347,7 +347,7 @@ jobs:
           for container in $(docker ps -a --format '{{.Names}}' | grep '^bank-'); do
             docker logs "$container" > "e2e-logs/$container.log" 2>&1 || true
           done
-          cp -r tests/e2e/build/karate-reports e2e-logs/ 2>/dev/null || true
+          cp -r tests/e2e/target/karate-reports e2e-logs/ 2>/dev/null || true
 
       - name: Guardar los logs
         if: failure()

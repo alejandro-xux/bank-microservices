@@ -2,15 +2,20 @@
 
 Regla de CONTRIBUTING: el resultado se lee en los XML (cuántas pruebas, cuáles fallaron y con qué mensaje), no en
 "BUILD SUCCESSFUL". Uso: python3 test-summary.py <módulo> [tarea]  (desde la raíz del repo; escribe Markdown a stdout).
-La tarea es la de Gradle que dejó los XML: test por defecto, testNative para las pruebas contra el binario (BANK-107)
+Sin tarea (ci.yml, ya en Maven): los XML de Surefire en target/surefire-reports. Con tarea (native.yml, todavía en
+Gradle: testNative para las pruebas contra el binario, BANK-107): los XML de Gradle en build/test-results/<tarea>
 """
 import glob
 import sys
 import xml.etree.ElementTree as ET
 
 module = sys.argv[1]
-task = sys.argv[2] if len(sys.argv) > 2 else "test"
-reports = glob.glob(f"{module}/build/test-results/{task}/*.xml")
+task = sys.argv[2] if len(sys.argv) > 2 else None
+if task:
+    reports = glob.glob(f"{module}/build/test-results/{task}/*.xml")
+else:
+    task = "test"
+    reports = glob.glob(f"{module}/target/surefire-reports/*.xml")
 
 tests = failed = skipped = 0
 seconds = 0.0
