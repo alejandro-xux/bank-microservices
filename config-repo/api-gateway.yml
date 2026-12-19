@@ -93,9 +93,29 @@ spring:
                     name: accounts-quarkus
                     fallbackUri: forward:/fallback/service-unavailable
                     statusCodes: 500,502,504
+            # /api/ledger/** → ledger-service (E15, BANK-120): mismo patrón que accounts, su propio balde de
+            # rate limit y su propio circuito ("ledger"), independiente de los demás. LEDGER_SERVICE_URI
+            # permite apuntar a una URL fija (pruebas o sin Eureka). Las rutas de ledger-service no llevan
+            # /transfers aparte (a diferencia de accounts): ahí es POST /api/ledger/transfers
+            - id: ledger
+              uri: ${LEDGER_SERVICE_URI:lb://ledger-service}
+              predicates:
+                - Path=/api/ledger/**
+              filters:
+                - StripPrefix=2
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: ${RATE_LIMIT_REPLENISH:10}
+                    redis-rate-limiter.burstCapacity: ${RATE_LIMIT_BURST:20}
+                    key-resolver: "#{@userKeyResolver}"
+                - name: CircuitBreaker
+                  args:
+                    name: ledger
+                    fallbackUri: forward:/fallback/service-unavailable
+                    statusCodes: 500,502,503,504
 
-# Reglas de cada circuito (customers y accounts, independientes): se mira una ventana de las últimas 10 llamadas (mínimo 5 para decidir);
-# con 50 % de fallos se ABRE 10 s y luego deja pasar 3 de prueba (SEMIABIERTO).
+# Reglas de cada circuito (customers, accounts y ledger, independientes): se mira una ventana de las últimas 10
+# llamadas (mínimo 5 para decidir); con 50 % de fallos se ABRE 10 s y luego deja pasar 3 de prueba (SEMIABIERTO).
 resilience4j:
   circuitbreaker:
     instances:
@@ -117,6 +137,8 @@ resilience4j:
         register-health-indicator: true
       # La versión Quarkus, con las mismas reglas y su propio estado (BANK-104)
       accounts-quarkus: *accounts-circuit
+      # ledger-service (BANK-120), mismas reglas y su propio estado
+      ledger: *accounts-circuit
   # El time limiter de Resilience4j trae 1 s por defecto: se alinea con el response-timeout (3 s)
   timelimiter:
     instances:
@@ -125,6 +147,8 @@ resilience4j:
       accounts:
         timeout-duration: 3s
       accounts-quarkus:
+        timeout-duration: 3s
+      ledger:
         timeout-duration: 3s
 
 # El cliente de Eureka fuera del /actuator/refresh (BANK-104): por defecto se vuelve a crear en cada refresh y en este
