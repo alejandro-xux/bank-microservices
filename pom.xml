@@ -17,11 +17,16 @@
 	<properties>
 		<maven.compiler.release>21</maven.compiler.release>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<!-- El plugin de Gradle de Spring Boot lo activa solo; maven-compiler-plugin no. Sin esto, Spring no
+		     puede resolver por reflexión el nombre de un @PathVariable/@RequestParam sin name="..." explícito
+		     (found en ledger-service: 500 en vez de 404/400 en casi todos los endpoints) -->
+		<maven.compiler.parameters>true</maven.compiler.parameters>
 	</properties>
 
 	<modules>
 		<module>platform-bom</module>
 		<module>contracts</module>
 		<module>discovery-server</module>
+		<module>ledger-service</module>
 	</modules>
 </project>
