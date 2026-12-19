@@ -21,6 +21,26 @@
 
 	<dependencyManagement>
 		<dependencies>
+			<!-- Parches de seguridad de Jackson (GHSA-7hhh-6rmp-j9qf y otros), PRIMERO: a diferencia de Gradle
+			     (gana la versión más alta sin importar el orden), un <dependencyManagement> de Maven resuelve
+			     un conflicto entre BOMs importados a favor del que aparece primero en esta lista. Si
+			     spring-boot-dependencies fuera primero, sus jackson-bom más viejos ganarían sobre este parche
+			     (lo que pasó en el spike de discovery-server: 10 HIGH de Jackson que con Gradle no existen).
+			     Quitar al subir a un Boot que ya los traiga -->
+			<dependency>
+				<groupId>tools.jackson</groupId>
+				<artifactId>jackson-bom</artifactId>
+				<version>3.1.8</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+			<dependency>
+				<groupId>com.fasterxml.jackson</groupId>
+				<artifactId>jackson-bom</artifactId>
+				<version>2.21.8</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
 			<!-- 2025.1.3 está construida sobre Boot 4.0.8; la 2025.1.4 sube Boot a 4.0.9 (spike BANK-42) -->
 			<dependency>
 				<groupId>org.springframework.boot</groupId>
@@ -41,21 +61,6 @@
 				<groupId>com.azure.spring</groupId>
 				<artifactId>spring-cloud-azure-dependencies</artifactId>
 				<version>7.3.0</version>
-				<type>pom</type>
-				<scope>import</scope>
-			</dependency>
-			<!-- Parches de seguridad de Jackson (GHSA-7hhh-6rmp-j9qf y otros); quitar al subir a un Boot que ya los traiga -->
-			<dependency>
-				<groupId>tools.jackson</groupId>
-				<artifactId>jackson-bom</artifactId>
-				<version>3.1.8</version>
-				<type>pom</type>
-				<scope>import</scope>
-			</dependency>
-			<dependency>
-				<groupId>com.fasterxml.jackson</groupId>
-				<artifactId>jackson-bom</artifactId>
-				<version>2.21.8</version>
 				<type>pom</type>
 				<scope>import</scope>
 			</dependency>

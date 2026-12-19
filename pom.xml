@@ -22,5 +22,6 @@
 	<modules>
 		<module>platform-bom</module>
 		<module>contracts</module>
+		<module>discovery-server</module>
 	</modules>
 </project>

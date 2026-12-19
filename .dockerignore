@@ -2,6 +2,9 @@
 # platform-bom y contracts con includeBuild. Se manda a Docker solo lo que hace falta para compilar; nada de
 # build/, .git/, .local/ (logs) ni archivos de entorno
 *
+!pom.xml
+!mvnw
+!.mvn
 !gradle
 !platform-bom
 !contracts
@@ -16,5 +19,6 @@
 !api-gateway
 **/build
 **/.gradle
+**/target
 **/*.env
 **/.DS_Store
