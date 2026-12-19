@@ -1,2 +1,0 @@
-rootProject.name = 'ledger-service'
-includeBuild('../platform-bom')
