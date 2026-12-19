@@ -88,6 +88,16 @@ configurations.configureEach {
             details.useVersion '1.11.4'
             details.because 'CVE-2026-106451: la BOM de Quarkus 3.40.1 trae 1.11.1'
         }
+        // HIGH CVE-2026-102554 en 33.6.0-jre (BANK-112; transitiva de gRPC, platform-bom ya fija 33.7.2-jre)
+        if (details.requested.group == 'com.google.guava' && details.requested.name == 'guava') {
+            details.useVersion '33.7.2-jre'
+            details.because 'CVE-2026-102554: la BOM de Quarkus 3.40.1 trae 33.6.0-jre'
+        }
+        // HIGH CVE-2026-93451 / CVE-2026-108106 en 1.1.10.8 (la compresión del cliente de Kafka)
+        if (details.requested.group == 'org.xerial.snappy' && details.requested.name == 'snappy-java') {
+            details.useVersion '1.1.10.9'
+            details.because 'CVE-2026-93451/CVE-2026-108106: la BOM de Quarkus 3.40.1 trae 1.1.10.8'
+        }
     }
 }
 

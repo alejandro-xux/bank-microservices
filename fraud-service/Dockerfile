@@ -6,7 +6,7 @@
 # propio workflow (native.yml), no en cada PR
 
 # --- 1. Las fuentes nativas: Quarkus arma la aplicación y deja el jar y los argumentos de native-image ------------
-FROM eclipse-temurin:21-jdk-noble@sha256:107215954359f1ab0be058a247d7c64ed6e69c71c1682d471d38ef751ec8e964 AS sources
+FROM eclipse-temurin:21-jdk-noble@sha256:a14f6874e06bff96fbb3eba067a30fdb3581cf6ec59e1666b0e32b8635242138 AS sources
 WORKDIR /src
 COPY gradle gradle
 COPY platform-bom platform-bom
@@ -26,7 +26,7 @@ WORKDIR /code
 RUN native-image $(cat native-image.args) -J-Xmx5g
 
 # --- 3. Ejecución: la imagen mínima de Quarkus para binarios nativos (UBI 9: glibc 2.34, la que pide el binario) --
-FROM quay.io/quarkus/ubi9-quarkus-micro-image:2.0@sha256:aa84cf7f06096050253e740b2b6e679044c268c4db7971483777f1c61a501190
+FROM quay.io/quarkus/ubi9-quarkus-micro-image:2.0@sha256:1c719f166a37f33b92025b0120e668481a73a544938903cae29f5d96bbf8b33b
 WORKDIR /app
 COPY --from=native --chown=10001:0 --chmod=0755 /code/fraud-service-0.0.1-SNAPSHOT-runner /app/application
 USER 10001
