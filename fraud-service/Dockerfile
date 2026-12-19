@@ -6,7 +6,7 @@
 # propio workflow (native.yml), no en cada PR
 
 # --- 1. Las fuentes nativas: Quarkus arma la aplicación y deja el jar y los argumentos de native-image ------------
-FROM eclipse-temurin:21-jdk-noble@sha256:107215954359f1ab0be058a247d7c64ed6e69c71c1682d471d38ef751ec8e964 AS sources
+FROM eclipse-temurin:21-jdk-noble@sha256:a14f6874e06bff96fbb3eba067a30fdb3581cf6ec59e1666b0e32b8635242138 AS sources
 WORKDIR /src
 COPY gradle gradle
 COPY platform-bom platform-bom
