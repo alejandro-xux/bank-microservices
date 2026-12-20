@@ -12,7 +12,9 @@ import xml.etree.ElementTree as ET
 module = sys.argv[1]
 mode = sys.argv[2] if len(sys.argv) > 2 else "test"
 if mode == "native":
-    reports = glob.glob(f"{module}/target/failsafe-reports/*.xml")
+    # Solo los TEST-*.xml (uno por clase, formato testsuite): failsafe-summary.xml es su propio resumen con otro
+    # formato (sin los atributos tests/skipped/time que se leen abajo)
+    reports = glob.glob(f"{module}/target/failsafe-reports/TEST-*.xml")
 else:
     reports = glob.glob(f"{module}/target/surefire-reports/*.xml")
 
