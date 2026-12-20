@@ -1,2 +1,0 @@
-rootProject.name = 'api-gateway'
-includeBuild('../platform-bom')

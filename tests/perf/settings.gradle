@@ -1,3 +1,0 @@
-rootProject.name = 'perf'
-includeBuild('../../platform-bom')
-includeBuild('../../contracts')

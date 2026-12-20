@@ -1,7 +1,7 @@
-// La misma CI que .github/workflows/ci.yml, para Jenkins (BANK-89). BCP usa GitHub Actions y Jenkins: aquí se ve qué
-// cambia de uno a otro (tabla en el documento de arquitectura). Las mismas reglas: los 7 módulos en paralelo, cada uno
-// en su propio agente; el resultado se lee de los XML de JUnit; Sonar analiza el repo entero una vez; gitleaks y buf.
-// Sin secretos: el token de Sonar es la credencial "sonar-token" de Jenkins
+// La misma CI que .github/workflows/ci.yml, para Jenkins (BANK-89; Maven desde BANK-111). BCP usa GitHub Actions y
+// Jenkins: aquí se ve qué cambia de uno a otro (tabla en el documento de arquitectura). Las mismas reglas: los
+// módulos en paralelo, cada uno en su propio agente; el resultado se lee de los XML de JUnit; Sonar analiza el repo
+// entero una vez; gitleaks y buf. Sin secretos: el token de Sonar es la credencial "sonar-token" de Jenkins
 pipeline {
     agent none
 
@@ -27,7 +27,8 @@ pipeline {
 
     stages {
         // El equivalente de la matriz de GitHub: una celda por módulo, cada una en su agente (su máquina y su
-        // workspace), así no comparten la carpeta de contracts, que cinco módulos compilan como includeBuild
+        // workspace). Con Maven cada celda corre desde la raíz del checkout (no "dir(módulo)" como con Gradle: el
+        // reactor necesita el pom.xml raíz y los demás módulos en disco, aunque -am solo compile sus dependencias)
         stage('Pruebas') {
             matrix {
                 agent any
@@ -44,21 +45,19 @@ pipeline {
                             timeout(time: 20, unit: 'MINUTES')
                         }
                         steps {
-                            dir("${MODULE}") {
-                                sh './gradlew test --no-daemon'
-                            }
+                            sh "./mvnw -B -pl ${MODULE} -am test"
                         }
                         post {
                             always {
                                 // Jenkins lee los mismos XML que el resumen de GitHub: pruebas, fallos y cuáles
-                                junit testResults: "${MODULE}/build/test-results/**/*.xml", allowEmptyResults: false
-                                recordCoverage(tools: [[parser: 'JACOCO', pattern: "${MODULE}/build/reports/jacoco/test/jacoco*.xml"]],
+                                junit testResults: "${MODULE}/target/surefire-reports/*.xml", allowEmptyResults: false
+                                recordCoverage(tools: [[parser: 'JACOCO', pattern: "${MODULE}/target/site/jacoco/jacoco.xml"]],
                                         id: "jacoco-${MODULE}", name: "Cobertura ${MODULE}", skipPublishingChecks: true)
                             }
                             success {
                                 // Lo que necesita el análisis único de Sonar (como el artifact sonar-<módulo> de GitHub)
                                 stash name: "sonar-${MODULE}", allowEmpty: true, includes:
-                                        "${MODULE}/build/classes/java/main/**,${MODULE}/build/classes/java/test/**,${MODULE}/build/reports/jacoco/test/jacoco*.xml"
+                                        "${MODULE}/target/classes/**,${MODULE}/target/test-classes/**,${MODULE}/target/site/jacoco/jacoco.xml"
                             }
                         }
                     }
@@ -193,13 +192,16 @@ pipeline {
                         echo "$sum  $WORKSPACE/scanner.zip" | sha256sum -c -
                         (cd "$WORKSPACE" && jar xf scanner.zip && chmod +x sonar-scanner-*/bin/* sonar-scanner-*/jre/bin/*)
 
-                        # En GitHub las clases llegan a sonar-inputs/<artifact>/; aquí el stash las deja en su módulo
-                        sed -i 's|sonar-inputs/sonar-\\([a-z-]*\\)/|\\1/build/|' sonar-project.properties
-                        modules="contracts customers-service accounts-service accounts-service-quarkus notifications-service fraud-service api-gateway config-server discovery-server"
-                        for m in $modules; do (cd "$m" && ./gradlew -q sonarLibraries --no-daemon); done
-                        join() { for m in $modules; do tr ',' '\\n' < "$m/build/sonar/$1"; echo; done | grep . | sort -u | paste -sd, -; }
-                        echo "sonar.java.libraries=$(join libraries.txt)" >> sonar-project.properties
-                        echo "sonar.java.test.libraries=$(join test-libraries.txt)" >> sonar-project.properties
+                        # En GitHub las clases llegan a sonar-inputs/<artifact>/; aquí el stash las deja en su
+                        # módulo, ya en target/ (Maven) en vez de build/
+                        sed -i 's|sonar-inputs/sonar-\\([a-z-]*\\)/|\\1/target/|' sonar-project.properties
+                        # A diferencia de Gradle (una ./gradlew por módulo para no chocar compilando el mismo
+                        # contracts en paralelo), los 10 módulos comparten un solo repositorio local de Maven.
+                        # Coordenadas completas, no el alias dependency:go-offline: en un agente con ~/.m2 nuevo,
+                        # resolver el prefijo "dependency" falla con "No plugin found for prefix" (visto en CI real)
+                        ./mvnw -q -B org.apache.maven.plugins:maven-dependency-plugin:3.11.0:go-offline
+                        echo "sonar.java.libraries=$HOME/.m2/repository/**/*.jar" >> sonar-project.properties
+                        echo "sonar.java.test.libraries=$HOME/.m2/repository/**/*.jar" >> sonar-project.properties
 
                         "$WORKSPACE"/sonar-scanner-*/bin/sonar-scanner
                     '''

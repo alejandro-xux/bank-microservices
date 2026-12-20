@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Equivalente Maven de tests/perf/build.gradle (BANK-63): proyecto standalone, no forma parte del reactor de
+     servicios (settings.gradle tampoco lo incluía allí, igual que tests/e2e). A diferencia de Gradle, donde
+     includeBuild resuelve platform-bom y contracts directo desde su carpeta sin instalarlos, Maven los busca en el
+     repositorio local: antes de correr este módulo hace falta "mvn install -pl platform-bom,contracts" desde la
+     raíz del repo (ver README.md de esta carpeta) -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<groupId>com.alejandro.bank</groupId>
+	<artifactId>perf</artifactId>
+	<version>0.0.1-SNAPSHOT</version>
+	<packaging>jar</packaging>
+
+	<properties>
+		<maven.compiler.release>21</maven.compiler.release>
+		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+	</properties>
+
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>com.alejandro.bank</groupId>
+				<artifactId>platform-bom</artifactId>
+				<version>0.0.1-SNAPSHOT</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
+
+	<dependencies>
+		<!-- El mismo contrato que usan los servicios -->
+		<dependency>
+			<groupId>com.alejandro.bank</groupId>
+			<artifactId>contracts</artifactId>
+			<version>0.0.1-SNAPSHOT</version>
+		</dependency>
+		<!-- Transporte gRPC para un cliente fuera de Spring; la versión la fija platform-bom (spring-grpc-dependencies) -->
+		<dependency>
+			<groupId>io.grpc</groupId>
+			<artifactId>grpc-netty-shaded</artifactId>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<plugins>
+			<!-- Equivalente del plugin "application" de Gradle: mvn exec:java en vez de ./gradlew run -->
+			<plugin>
+				<groupId>org.codehaus.mojo</groupId>
+				<artifactId>exec-maven-plugin</artifactId>
+				<version>3.5.1</version>
+				<configuration>
+					<mainClass>com.alejandro.bank.perf.InternalCallBenchmark</mainClass>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
+</project>

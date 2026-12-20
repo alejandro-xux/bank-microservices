@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Reactor de la migración a Maven (spike). Solo lista los módulos ya migrados: el resto sigue en Gradle con
+  su propio build.gradle, sin tocar. "mvn -pl <módulo> -am test" desde la raíz construye ese módulo y lo
+  que necesita (platform-bom, contracts) en el mismo reactor, sin publicarlos antes a ningún repositorio.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<groupId>com.alejandro.bank</groupId>
+	<artifactId>bank-microservices</artifactId>
+	<version>0.0.1-SNAPSHOT</version>
+	<packaging>pom</packaging>
+
+	<properties>
+		<maven.compiler.release>21</maven.compiler.release>
+		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<!-- El plugin de Gradle de Spring Boot lo activa solo; maven-compiler-plugin no. Sin esto, Spring no
+		     puede resolver por reflexión el nombre de un @PathVariable/@RequestParam sin name="..." explícito
+		     (found en ledger-service: 500 en vez de 404/400 en casi todos los endpoints) -->
+		<maven.compiler.parameters>true</maven.compiler.parameters>
+	</properties>
+
+	<modules>
+		<module>platform-bom</module>
+		<module>contracts</module>
+		<module>config-server</module>
+		<module>discovery-server</module>
+		<module>ledger-service</module>
+		<module>customers-service</module>
+		<module>accounts-service</module>
+		<module>notifications-service</module>
+		<module>api-gateway</module>
+		<module>accounts-service-quarkus</module>
+		<module>fraud-service</module>
+	</modules>
+</project>
