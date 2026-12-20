@@ -9,10 +9,10 @@ El sistema entero como lo usa un cliente: login real en Keycloak, todo por el ga
 ## Correrla
 ```bash
 cd tests/e2e
-./gradlew test                       # ~30 s
-open build/karate-reports/karate-summary.html
+./mvnw test                          # ~30 s
+open target/karate-reports/karate-summary.html
 # Contra otro entorno:
-./gradlew test -Dgateway=http://... -Dkeycloak=http://... -Dmailpit=http://...
+./mvnw test -Dgateway=http://... -Dkeycloak=http://... -Dmailpit=http://...
 ```
 
 ## Qué prueba (`src/test/resources/bank/transferencias.feature`)
@@ -39,7 +39,7 @@ Corre en cada PR, en el job `e2e`, y es parte de `ci-ok`: un PR que rompe un cam
 ### Contra las dos versiones de accounts (BANK-103)
 El job corre dos veces, como matriz `accounts: [spring, quarkus]`. `ci-ok` exige las dos. En la variante Quarkus, el gateway arranca con los pesos del canary en 0/100 (BANK-104): `/api/accounts` y `/api/transfers` van todas a `accounts-service-quarkus`. Las features son las mismas.
 
-Contra el entorno local en contenedores, con todo el tráfico en Quarkus: los pesos en `config-repo/api-gateway.yml` y `POST /actuator/refresh`, como en el runbook del canary (README principal). Después, `cd tests/e2e && ./gradlew test`.
+Contra el entorno local en contenedores, con todo el tráfico en Quarkus: los pesos en `config-repo/api-gateway.yml` y `POST /actuator/refresh`, como en el runbook del canary (README principal). Después, `cd tests/e2e && ./mvnw test`.
 
 En la CI basta con `E2E_ACCOUNTS=quarkus tests/e2e/run-ci.sh`. Para comparar los errores (ProblemDetail) de las dos versiones campo por campo, está `tests/parity/compare-errors.sh`.
 
