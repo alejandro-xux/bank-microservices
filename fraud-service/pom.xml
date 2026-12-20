@@ -181,4 +181,54 @@
 			</plugin>
 		</plugins>
 	</build>
+
+	<profiles>
+		<!-- Equivalente de la tarea testNative de Gradle (BANK-107): compila el binario nativo de verdad (no
+		     sources-only, como en el Dockerfile) y corre contra el contra las pruebas @QuarkusIntegrationTest de
+		     src/native-test (mismo directorio que con Gradle; build-helper-maven-plugin lo suma como test source
+		     porque Maven, a diferencia del plugin de Gradle, no tiene un sourceSet "nativeTest" propio) -->
+		<profile>
+			<id>native</id>
+			<properties>
+				<quarkus.native.enabled>true</quarkus.native.enabled>
+				<skipITs>false</skipITs>
+			</properties>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.codehaus.mojo</groupId>
+						<artifactId>build-helper-maven-plugin</artifactId>
+						<version>3.6.1</version>
+						<executions>
+							<execution>
+								<id>add-native-test-source</id>
+								<phase>generate-test-sources</phase>
+								<goals>
+									<goal>add-test-source</goal>
+								</goals>
+								<configuration>
+									<sources>
+										<source>src/native-test/java</source>
+									</sources>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-failsafe-plugin</artifactId>
+						<version>3.6.0</version>
+						<executions>
+							<execution>
+								<goals>
+									<goal>integration-test</goal>
+									<goal>verify</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 </project>

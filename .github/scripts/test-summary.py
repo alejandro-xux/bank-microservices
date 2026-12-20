@@ -1,20 +1,19 @@
 """Resumen de las pruebas de un módulo para el PR (BANK-83), leído de los XML de JUnit.
 
 Regla de CONTRIBUTING: el resultado se lee en los XML (cuántas pruebas, cuáles fallaron y con qué mensaje), no en
-"BUILD SUCCESSFUL". Uso: python3 test-summary.py <módulo> [tarea]  (desde la raíz del repo; escribe Markdown a stdout).
-Sin tarea (ci.yml, ya en Maven): los XML de Surefire en target/surefire-reports. Con tarea (native.yml, todavía en
-Gradle: testNative para las pruebas contra el binario, BANK-107): los XML de Gradle en build/test-results/<tarea>
+"BUILD SUCCESSFUL". Uso: python3 test-summary.py <módulo> [modo]  (desde la raíz del repo; escribe Markdown a stdout).
+Sin modo (ci.yml): los XML de Surefire en target/surefire-reports. Con modo "native" (native.yml, BANK-107: las
+pruebas @QuarkusIntegrationTest contra el binario, con maven-failsafe-plugin): los XML en target/failsafe-reports
 """
 import glob
 import sys
 import xml.etree.ElementTree as ET
 
 module = sys.argv[1]
-task = sys.argv[2] if len(sys.argv) > 2 else None
-if task:
-    reports = glob.glob(f"{module}/build/test-results/{task}/*.xml")
+mode = sys.argv[2] if len(sys.argv) > 2 else "test"
+if mode == "native":
+    reports = glob.glob(f"{module}/target/failsafe-reports/*.xml")
 else:
-    task = "test"
     reports = glob.glob(f"{module}/target/surefire-reports/*.xml")
 
 tests = failed = skipped = 0
@@ -35,7 +34,7 @@ for path in reports:
             failures.append((case.get("classname").split(".")[-1], case.get("name"), message[0][:200] if message else ""))
 
 icon = "❌" if failed or not reports else "✅"
-print(f"### {icon} {module}" + ("" if task == "test" else f" ({task})"))
+print(f"### {icon} {module}" + ("" if mode == "test" else f" ({mode})"))
 if not reports:
     # Sin XML: no compiló o no llegó a correr ninguna prueba. No es un "verde"
     print("No hay resultados de pruebas (¿falló la compilación?). Ver el log del paso Pruebas.")

@@ -1,4 +1,4 @@
-# Imágenes nativas (E14, BANK-107; spike BANK-105 N5). Compilar con GraalVM/Mandrel tarda ~8 min y pide ~6 GB por
+# Imágenes nativas (E14, BANK-107; Maven desde BANK-111). Compilar con GraalVM/Mandrel tarda ~8 min y pide ~6 GB por
 # servicio: no va en cada PR (ci.yml), solo cuando cambia lo que entra en el binario, en main, cada noche (una
 # dependencia nueva puede romper el nativo sin tocar el código) y a mano. Por servicio, dos jobs en paralelo:
 # - las pruebas contra el binario (@QuarkusIntegrationTest de src/native-test): lo que en JVM anda por reflexión y en
@@ -55,15 +55,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-
-      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+          cache: maven
 
       # Compila el binario dentro del builder (container-build: el runner no necesita GraalVM) y corre contra él las
-      # pruebas de src/native-test, con PostgreSQL y Kafka de Testcontainers como en las pruebas de JVM
+      # pruebas de src/native-test, con PostgreSQL y Kafka de Testcontainers como en las pruebas de JVM. -am: el
+      # reactor necesita platform-bom y contracts en disco, como en ci.yml. El perfil native (pom.xml del módulo)
+      # suma src/native-test/java como test source y corre maven-failsafe-plugin contra el binario ya compilado
       - name: Binario y pruebas contra el binario
-        working-directory: ${{ matrix.service }}
         run: >-
-          ./gradlew testNative --no-daemon
+          ./mvnw -B -pl ${{ matrix.service }} -am verify -Pnative
           -Dquarkus.native.container-build=true
           -Dquarkus.native.builder-image="$MANDREL_BUILDER"
           -Dquarkus.native.native-image-xmx=5g
@@ -71,18 +71,18 @@ jobs:
       - name: Resumen
         if: always()
         run: |
-          python3 -I .github/scripts/test-summary.py "${{ matrix.service }}" testNative >> "$GITHUB_STEP_SUMMARY"
-          ls -l ${{ matrix.service }}/build/*-runner 2>/dev/null | awk '{printf "Binario: %.0f MB\n", $5/1048576}' >> "$GITHUB_STEP_SUMMARY" || true
+          python3 -I .github/scripts/test-summary.py "${{ matrix.service }}" native >> "$GITHUB_STEP_SUMMARY"
+          ls -l ${{ matrix.service }}/target/*-runner 2>/dev/null | awk '{printf "Binario: %.0f MB\n", $5/1048576}' >> "$GITHUB_STEP_SUMMARY" || true
 
       # Lo que imprimió el binario que lanzó @QuarkusIntegrationTest: si no arrancó, el porqué está aquí y no en el reporte
       - name: Log del binario
         if: failure()
         working-directory: ${{ matrix.service }}
         run: |
-          find . -name 'quarkus*.log' -not -path './.gradle/*' -exec sh -c 'echo "== $1"; tail -n 80 "$1"' _ {} \;
-          ls -l build/*-runner || true
+          find . -name 'quarkus*.log' -exec sh -c 'echo "== $1"; tail -n 80 "$1"' _ {} \;
+          ls -l target/*-runner || true
           # Arrancado a mano unos segundos: si el binario no llega a escuchar, su error de arranque queda aquí
-          timeout 5 ./build/*-runner -Dquarkus.spring-cloud-config.enabled=false 2>&1 | tail -n 40 || true
+          timeout 5 ./target/*-runner -Dquarkus.spring-cloud-config.enabled=false 2>&1 | tail -n 40 || true
 
       - name: Reportes de pruebas
         if: failure()
@@ -90,8 +90,8 @@ jobs:
         with:
           name: reportes-nativo-${{ matrix.service }}
           path: |
-            ${{ matrix.service }}/build/reports/tests/
-            ${{ matrix.service }}/build/quarkus.log
+            ${{ matrix.service }}/target/failsafe-reports/
+            ${{ matrix.service }}/target/quarkus.log
           retention-days: 7
 
   native-image:
