@@ -27,7 +27,7 @@
 - Checklist del PR completo, merge a `main` y ticket en **Done**.
 
 ## Convenciones
-- Java 21, Gradle con toolchain.
+- Java 21, Maven con el wrapper (`./mvnw`).
 - Paquete base: `com.alejandro.bank.<servicio>`.
 
 ## Pruebas
@@ -38,7 +38,7 @@
 
 Si falla aquí, fallaría en la CI. La CI confirma, no descubre (retro del Sprint 10). Con `--skip-image` se salta la imagen mientras se itera.
 
-**Cobertura en los módulos Quarkus.** `quarkus-jacoco` solo mide lo que corre dentro de la aplicación de un `@QuarkusTest`. Las pruebas unitarias simples las mide el agente de JaCoCo de Gradle en el mismo archivo, y todo sale en un solo XML (`quarkus.jacoco.reuse-data-file`). No hace falta convertir una prueba simple en `@QuarkusTest` para que cuente.
+**Cobertura en los módulos Quarkus.** `quarkus-jacoco` solo mide lo que corre dentro de la aplicación de un `@QuarkusTest`. Las pruebas unitarias simples las mide el agente de JaCoCo de Maven en el mismo archivo, y todo sale en un solo XML (`quarkus.jacoco.reuse-data-file`). No hace falta convertir una prueba simple en `@QuarkusTest` para que cuente.
 
 Reglas que salieron de pruebas que fallaban a veces (Sprints 8 y 9). Valen para toda prueba que comparte Kafka, Mailpit o una base con otras.
 
@@ -47,7 +47,7 @@ Reglas que salieron de pruebas que fallaban a veces (Sprints 8 y 9). Valen para 
 - **Publicar como el productor real**: con los headers `event-type` y `event-id` del relay (`IntegrationTest.publish`). Sin el header, el consumidor no sabe qué mensaje es.
 - **Esperar una condición, no un tiempo**: por ejemplo, hasta que el evento esté en `processed_event`. Si no se cumple dentro del plazo, la prueba falla; no sigue como si nada.
 - **Los procesos de fondo apagados en las pruebas** (relay del outbox, recuperador de la SAGA, limpieza del outbox). La prueba los llama a mano, sin carreras con un `@Scheduled`.
-- **Prueba al revés en cada garantía.** Se rompe a propósito la línea que la da (el filtro, el candado, el header…), se corre la prueba, se ve fallar donde se espera y se restaura. El resultado se lee en los XML de `build/test-results/test/` (cuántas pruebas, cuáles fallaron y con qué mensaje), no en la salida de `gradlew -q`: un "BUILD SUCCESSFUL" no dice qué pruebas corrieron.
+- **Prueba al revés en cada garantía.** Se rompe a propósito la línea que la da (el filtro, el candado, el header…), se corre la prueba, se ve fallar donde se espera y se restaura. El resultado se lee en los XML de `target/surefire-reports/` (cuántas pruebas, cuáles fallaron y con qué mensaje), no en la salida de `mvn -q`: un "BUILD SUCCESS" no dice qué pruebas corrieron.
 - **Las fechas que se guardan, con `Timestamps.now()`**, nunca con `Instant.now()`: PostgreSQL guarda microsegundos y Linux da nanosegundos. En macOS el error no se ve, por eso se prueba con un `Clock` fijo.
 - **Después de una prueba de dinero, la regla global**: saldos + pendientes = lo que había. Revisar cada cuenta por separado no alcanza.
 - **`infra/start-local.sh` en segundo plano y sin pipe** (`… > archivo.log 2>&1`). Si la terminal o el pipe se cierran, se llevan los servicios que arrancó con `nohup`. Para reiniciar uno, detener solo ese proceso y volver a correr el script: levanta lo que falta y deja lo demás.
@@ -69,4 +69,4 @@ Reglas que salieron de pruebas que fallaban a veces (Sprints 8 y 9). Valen para 
   2. Si es del sistema operativo, se sube la imagen base: el digest en los Dockerfiles.
   3. Si es una librería, se fija la versión arreglada en `platform-bom` (como Tomcat, httpcore5 o lz4-java en BANK-95), con el comentario de cuándo quitarla, y se corren todas las pruebas.
   4. Solo si de verdad no aplica o no se puede subir todavía, va una línea en `.trivyignore`, con el motivo y una fecha de revisión. Una excepción sin motivo no se acepta en la revisión.
-- **Dependabot** abre los lunes, como máximo, un PR con los parches de Gradle, otro con las versiones menores, uno por cada versión mayor y uno con las actions. Spring Boot, Spring Cloud y Spring gRPC no suben de versión menor ni mayor por Dependabot: van juntos y se migran con un ticket. En la primera corrida, Boot 4.1 llegó agrupado con los parches y no compilaba. Pasa por la CI como cualquier PR; Sonar no corre porque Dependabot no recibe secrets. Una versión mayor se revisa con las notas del release antes de mergear.
+- **Dependabot** abre los lunes, como máximo, un PR con los parches de Maven, otro con las versiones menores, uno por cada versión mayor y uno con las actions. Spring Boot, Spring Cloud y Spring gRPC no suben de versión menor ni mayor por Dependabot: van juntos y se migran con un ticket. En la primera corrida, Boot 4.1 llegó agrupado con los parches y no compilaba. Pasa por la CI como cualquier PR; Sonar no corre porque Dependabot no recibe secrets. Una versión mayor se revisa con las notas del release antes de mergear.

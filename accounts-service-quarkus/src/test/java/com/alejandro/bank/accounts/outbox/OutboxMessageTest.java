@@ -8,7 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 // BANK-84 (hallazgo de SonarCloud): un mensaje del outbox se compara por el contenido del evento, no por la referencia
 // del arreglo, y su toString no muestra los bytes del evento. Prueba unitaria simple: su cobertura la mide el agente de
-// Gradle y se suma al reporte de quarkus-jacoco (BANK-106)
+// Maven (jacoco-maven-plugin) y se suma al reporte de quarkus-jacoco (BANK-106)
 class OutboxMessageTest {
 
     private static final UUID ID = UUID.fromString("5d0f4f5e-3c1b-4a7e-9a10-2b8c7d6e5f40");

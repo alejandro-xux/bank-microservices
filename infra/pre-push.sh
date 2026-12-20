@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Antes de abrir o actualizar un PR (BANK-106): corre en local lo que la CI va a revisar de un módulo, para que la CI
 # confirme y no descubra (retro del Sprint 10). Termina con error si algo no pasaría:
-#   1. las pruebas del módulo (el resumen sale de los XML de JUnit, no de la salida de Gradle);
+#   1. las pruebas del módulo (el resumen sale de los XML de JUnit, no de la salida de Maven);
 #   2. la cobertura de las líneas cambiadas respecto de main, con la fórmula y el umbral del Quality Gate de Sonar
 #      (líneas + condiciones, 80 %; con menos de 20 líneas nuevas Sonar no evalúa la cobertura y aquí tampoco);
 #   3. si el módulo tiene imagen: su construcción y revisión (infra/build-images.sh) y Trivy (infra/scan-images.sh).
@@ -16,14 +16,17 @@ MIN_NEW_LINES=20
 [ -d "$ROOT/$MODULE" ] || { echo "✗ no existe el módulo $MODULE" >&2; exit 1; }
 
 echo "▶ Pruebas de $MODULE"
-(cd "$ROOT/$MODULE" && ./gradlew test --no-daemon -q > /dev/null 2>&1) || true
-python3 -I - "$ROOT/$MODULE/build/test-results/test" <<'EOF'
+("$ROOT/mvnw" -q -f "$ROOT/pom.xml" -pl "$MODULE" -am test > /dev/null 2>&1) || true
+python3 -I - "$ROOT/$MODULE/target/surefire-reports" <<'EOF'
 import pathlib, re, sys
 total = failed = 0
-for report in pathlib.Path(sys.argv[1]).glob("*.xml"):
-    head = re.search(r'<testsuite[^>]*tests="(\d+)"[^>]*failures="(\d+)"[^>]*errors="(\d+)"', report.read_text())
-    total += int(head[1]); failed += int(head[2]) + int(head[3])
-    if int(head[2]) + int(head[3]):
+for report in pathlib.Path(sys.argv[1]).glob("TEST-*.xml"):
+    head = report.read_text()
+    tests = int(re.search(r'tests="(\d+)"', head)[1])
+    errors = int(re.search(r'errors="(\d+)"', head)[1])
+    failures = int(re.search(r'failures="(\d+)"', head)[1])
+    total += tests; failed += failures + errors
+    if failures + errors:
         print(f"  ✗ {report.stem.removeprefix('TEST-')}")
 if total == 0:
     sys.exit("✗ no hay resultados de pruebas: el build falló antes de correrlas")
@@ -32,9 +35,10 @@ sys.exit(1 if failed else 0)
 EOF
 
 echo "▶ Cobertura de las líneas cambiadas respecto de main"
-# El XML que lee Sonar: el de gradle/quality.gradle en los módulos Spring, el de quarkus-jacoco en los de Quarkus
-XML=$(ls "$ROOT/$MODULE"/build/reports/jacoco/test/jacocoTestReport.xml "$ROOT/$MODULE"/build/reports/jacoco/test/jacoco.xml 2>/dev/null | head -1 || true)
-[ -n "$XML" ] || { echo "✗ no hay reporte de JaCoCo en $MODULE/build/reports/jacoco/test" >&2; exit 1; }
+# El mismo XML que lee Sonar, en Spring y en Quarkus: jacoco-maven-plugin siempre deja target/site/jacoco/jacoco.xml
+# (en Quarkus lee el .exec de quarkus-jacoco en vez de instrumentar con su propio agente)
+XML="$ROOT/$MODULE/target/site/jacoco/jacoco.xml"
+[ -f "$XML" ] || { echo "✗ no hay reporte de JaCoCo en $MODULE/target/site/jacoco" >&2; exit 1; }
 git -C "$ROOT" fetch -q origin main 2>/dev/null || true
 BASE=$(git -C "$ROOT" merge-base origin/main HEAD)
 # El diff incluye lo que todavía no está en un commit: se revisa lo que se va a subir. Va a un archivo porque la

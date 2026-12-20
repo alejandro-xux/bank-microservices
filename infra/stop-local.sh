@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Apaga los servicios del entorno local en orden inverso (BANK-49); con --all también los contenedores de Docker
 # (Redis, PostgreSQL, Keycloak, Kafka, Mailpit y el mainframe emulado; sin volúmenes: la próxima vez arrancan vacíos).
-# Uso: infra/stop-local.sh               los servicios de bootRun
+# Uso: infra/stop-local.sh               los servicios levantados con Maven (start-local.sh sin --containers)
 #      infra/stop-local.sh --containers  también los servicios en contenedores (start-local.sh --containers, BANK-93)
 #      infra/stop-local.sh --all         todo, también la infraestructura
 set -uo pipefail

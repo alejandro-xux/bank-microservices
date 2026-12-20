@@ -1,7 +1,7 @@
 """Mide las tres versiones de accounts con las mismas reglas (BANK-110): Spring JVM, Quarkus JVM y Quarkus nativo.
 
 Cada corrida levanta la versión en un contenedor NUEVO, con el mismo mem_limit, las mismas CPU y las mismas variables,
-contra la infraestructura del compose y los servicios de bootRun (config-server y customers por el host). Sin Eureka:
+contra la infraestructura del compose y los servicios levantados con Maven (config-server y customers por el host). Sin Eureka:
 el gateway no le manda tráfico. Mide:
   - arranque: de `docker start` a la readiness en 200
   - primera petición: GET /accounts/me apenas está listo (gRPC a customers + base, en frío)
@@ -11,7 +11,7 @@ el gateway no le manda tráfico. Mide:
     Ana (así los bloqueos no se concentran en una fila): p50/p95 de POST /transfers y transferencias/s
   - después de la carga: la suma de los saldos no cambió, no quedó ninguna PENDING, y cada transferencia completada
     llegó a Kafka exactamente una vez (por event-id)
-Uso (desde la raíz, con el entorno local en bootRun y Docker):
+Uso (desde la raíz, con el entorno local levantado con Maven y Docker):
   python3 -I tests/bench/accounts_bench.py --runs 5 --warmup 30 --seconds 30 --threads 8 --out .local/bench.json
 Solo la biblioteca estándar de Python y la CLI de Docker. Los usuarios son los de prueba del realm local.
 """

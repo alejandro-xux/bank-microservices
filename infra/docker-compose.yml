@@ -1,7 +1,7 @@
 name: bank-microservices
 
 # Los 6 servicios en contenedores (BANK-93) van en el perfil "app": sin él, `docker compose up` levanta solo la
-# infraestructura, para correr los servicios con bootRun (infra/start-local.sh). Con él, el sistema completo como
+# infraestructura, para correr los servicios con Maven (infra/start-local.sh). Con él, el sistema completo como
 # en producción (infra/start-local.sh --containers). Cada servicio recibe por variables los hosts de la red de Docker:
 # son las mismas variables que ya lee config-repo/, así que la configuración no cambia
 x-servicio: &servicio
@@ -89,7 +89,7 @@ services:
   # con OAUTHBEARER de Entra) o Confluent Cloud; el código no cambia, solo la configuración.
   # Dos listeners: Kafka le dice al cliente a qué dirección volver, y "localhost" dentro de un contenedor
   # es el propio contenedor. INTERNAL (kafka:9092) es para la red de Docker; HOST (localhost:9094), para
-  # los servicios que corren con bootRun en la máquina. Sin volumen: --all empieza de cero, igual que PostgreSQL
+  # los servicios que corren con Maven en la máquina. Sin volumen: --all empieza de cero, igual que PostgreSQL
   kafka:
     image: apache/kafka:4.3.1
     container_name: bank-kafka
@@ -265,7 +265,7 @@ services:
   # fraud-service (BANK-107): binario nativo. Va en su propio perfil, "native", y no en "app": la imagen tarda ~8 min y
   # pide ~6 GB a Docker, y no hace falta para el resto del sistema (solo lee bank.transfers.v1). Se levanta aparte:
   #   docker compose -f infra/docker-compose.yml --profile native up -d --build --wait fraud-service
-  # El config-server es el de los contenedores (--containers); con los servicios en bootRun, el del host:
+  # El config-server es el de los contenedores (--containers); con los servicios levantados con Maven, el del host:
   #   NATIVE_CONFIG_SERVER_URL=http://host.docker.internal:8888 docker compose ... --profile native up -d fraud-service
   # accounts-service-quarkus NATIVO (BANK-109): el mismo código que accounts-service-quarkus, compilado a binario,
   # para medirlo contra las versiones JVM (BANK-110). Perfil "native", como fraud-service; sin tráfico del gateway
