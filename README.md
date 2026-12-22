@@ -27,7 +27,7 @@ infra/stop-local.sh     # apaga los servicios (con --all también los contenedor
 
 Espera a que cada pieza esté sana antes de seguir, salta las que ya están corriendo y termina cuando el gateway ya enruta a customers-service (~1 minuto desde cero). Los logs de cada servicio quedan en `.local/logs/`. Las secciones siguientes explican cada pieza por separado.
 
-**Dos modos (BANK-93).** El de arriba corre los servicios con `bootRun`: sirve para desarrollar, porque cambias código y reinicias un solo servicio. Con `--containers` los 6 servicios también corren en contenedores, con las imágenes de BANK-92, como correrán en producción:
+**Dos modos (BANK-93).** El de arriba corre los servicios con Maven (`spring-boot:run`): sirve para desarrollar, porque cambias código y reinicias un solo servicio. Con `--containers` los 6 servicios también corren en contenedores, con las imágenes de BANK-92, como correrán en producción:
 
 ```bash
 infra/start-local.sh --containers   # construye las imágenes que falten o hayan cambiado y levanta todo (~2 min)
@@ -35,10 +35,10 @@ infra/stop-local.sh --containers    # apaga solo los 6 servicios; la infraestruc
 infra/stop-local.sh --all           # todo, en cualquiera de los dos modos
 ```
 
-Los dos modos usan los mismos puertos, así que no se mezclan: `--containers` se niega a arrancar si hay servicios con `bootRun`. En contenedores solo se publican el gateway (`:8080`) y Eureka (`:8761`). Los servicios se encuentran por la red de Docker (`postgres`, `kafka:9092`, `keycloak:8080`…), con las mismas variables que ya lee `config-repo/` (los valores están en `infra/docker-compose.yml`, perfil `app`). Las credenciales de Cosmos llegan del mismo `~/.bank-microservices.env`: sin ese archivo el perfil `app` no arranca. Keycloak firma todos los tokens con el emisor `http://localhost:8180` (`KC_HOSTNAME`), se pidan desde la Mac o desde la red de Docker. Sin eso, el token que notifications pide por la red interna sale con otro emisor, customers lo rechaza y no llegan los correos. La prueba de punta a punta (`tests/e2e`) pasa igual en los dos modos.
+Los dos modos usan los mismos puertos, así que no se mezclan: `--containers` se niega a arrancar si hay servicios arrancados con Maven. En contenedores solo se publican el gateway (`:8080`) y Eureka (`:8761`). Los servicios se encuentran por la red de Docker (`postgres`, `kafka:9092`, `keycloak:8080`…), con las mismas variables que ya lee `config-repo/` (los valores están en `infra/docker-compose.yml`, perfil `app`). Las credenciales de Cosmos llegan del mismo `~/.bank-microservices.env`: sin ese archivo el perfil `app` no arranca. Keycloak firma todos los tokens con el emisor `http://localhost:8180` (`KC_HOSTNAME`), se pidan desde la Mac o desde la red de Docker. Sin eso, el token que notifications pide por la red interna sale con otro emisor, customers lo rechaza y no llegan los correos. La prueba de punta a punta (`tests/e2e`) pasa igual en los dos modos.
 
 ### Imágenes de los servicios (BANK-92)
-Cada servicio tiene su `Dockerfile` en dos etapas: compila con el JDK 21 y Gradle, y la imagen final lleva solo el JRE 21 (`eclipse-temurin:21-jre-noble`, elegida en el spike BANK-91) y la aplicación separada en capas. Se construyen desde la raíz del repo, porque cada servicio compila `platform-bom` y `contracts` con `includeBuild`.
+Cada servicio tiene su `Dockerfile` en dos etapas: compila con el JDK 21 y Maven, y la imagen final lleva solo el JRE 21 (`eclipse-temurin:21-jre-noble`, elegida en el spike BANK-91) y la aplicación separada en capas. Se construyen desde la raíz del repo, porque el reactor de Maven necesita ahí los 11 módulos (`platform-bom` y `contracts` incluidos).
 
 ```bash
 infra/build-images.sh                      # las 6 imágenes (bank-<servicio>:local) y su revisión
@@ -47,7 +47,7 @@ docker build -f accounts-service/Dockerfile -t bank-accounts-service:local .   #
 infra/scan-images.sh                       # Trivy: vulnerabilidades por severidad; falla con CRITICAL/HIGH que tengan arreglo
 ```
 
-El script revisa cada imagen y falla si algo no cumple: corre con el usuario `10001` (no root), tiene `HEALTHCHECK` contra el actuator y no lleva credenciales en sus variables ni en sus capas (Cosmos y el secreto de notifications llegan al correr, por variables). La caché de Gradle queda en BuildKit: sin cambios una imagen se reconstruye en ~1 s, y con una clase cambiada en ~11 s, porque solo cambia la última capa (la aplicación, cientos de kB) y las dependencias (~130 MB) se reutilizan. La primera vez tarda unos 4 minutos, porque baja Gradle y las dependencias.
+El script revisa cada imagen y falla si algo no cumple: corre con el usuario `10001` (no root), tiene `HEALTHCHECK` contra el actuator y no lleva credenciales en sus variables ni en sus capas (Cosmos y el secreto de notifications llegan al correr, por variables). La caché de Maven queda en BuildKit: sin cambios una imagen se reconstruye en ~1 s, y con una clase cambiada en ~11 s, porque solo cambia la última capa (la aplicación, cientos de kB) y las dependencias (~130 MB) se reutilizan. La primera vez tarda unos 4 minutos, porque baja Maven y las dependencias.
 
 | Imagen | Comprimida |
 |---|---|
@@ -74,7 +74,7 @@ La migración de accounts-service a Quarkus, al lado de la versión Spring, que 
     - el recuperador (candado consultivo 79) y el relay (candado 69) corren en uno solo a la vez.
 - Paridad (BANK-103): el mismo `transferencias.feature` y la misma E2E corren contra las dos versiones; `tests/parity/compare-errors.sh` compara sus errores campo por campo.
 - Configuración: `accounts-service-quarkus/src/main/resources/application.properties` (lo que se fija al compilar) y `config-repo/accounts-service-quarkus.yml` (lo de cada entorno, con las mismas variables que accounts-service).
-- Pruebas: `cd accounts-service-quarkus && ./gradlew test` (`@QuarkusTest` con PostgreSQL, Kafka y el core emulado de Testcontainers, y un customers falso por gRPC). La cobertura la mide `quarkus-jacoco`, que solo cuenta el código que corre dentro de la aplicación.
+- Pruebas: `./mvnw -pl accounts-service-quarkus -am test` (`@QuarkusTest` con PostgreSQL, Kafka y el core emulado de Testcontainers, y un customers falso por gRPC). La cobertura la mide `quarkus-jacoco`, que solo cuenta el código que corre dentro de la aplicación.
 - Imagen: `infra/build-images.sh accounts-service-quarkus` (144 MB comprimida, frente a 211 MB de la versión Spring).
 - **Medición de las tres versiones (BANK-110):** `tests/bench/` (método, resultados y cómo repetirla). Con carga sostenida, Quarkus JVM rinde más (423 transferencias/s contra 286 del nativo y 226 de Spring). El nativo arranca en 0.8 s, usa 30 MiB en reposo y pesa 53 MB. La tabla y la recomendación están en el documento de arquitectura.
 - **Versión nativa (BANK-109), para medir:** `accounts-service-quarkus/Dockerfile.native`, servicio `accounts-service-quarkus-native` del perfil `native` (sin tráfico del gateway). Necesitó dos registros de reflexión a mano (`@RegisterForReflection` en `MovementResponse`, que se devuelve dentro de un `Response`, y en `MovementLine`, que se arma con `select new` en HQL). Los encontró `AccountsNativeIT`: en JVM pasaban y en el binario respondían 500. El resto no hizo falta: Quarkus REST registra los DTO que devuelven los endpoints, el ProblemDetail es un `Map`, las tramas del core son texto y el código generado de Protobuf no usa reflexión. La prueba contra el binario es `src/native-test/AccountsNativeIT` y la corre `native.yml`.
@@ -136,11 +136,11 @@ docker exec bank-postgres psql -U fraud -d fraud -c "SELECT reviewed_at, transfe
   ```bash
   # con los servicios en contenedores (start-local.sh --containers)
   docker compose -f infra/docker-compose.yml --profile native up -d --build --wait fraud-service
-  # con los servicios en bootRun: el config-server es el del host
+  # con los servicios levantados con Maven: el config-server es el del host
   NATIVE_CONFIG_SERVER_URL=http://host.docker.internal:8888 docker compose -f infra/docker-compose.yml --profile native up -d --build --wait fraud-service
   ```
-- **En JVM, para desarrollar:** `cd fraud-service && ./gradlew quarkusDev` (con el config-server de bootRun).
-- Pruebas: `./gradlew test` (`@QuarkusTest` con PostgreSQL y Kafka de Testcontainers). Las mismas clases corren contra el binario con `@QuarkusIntegrationTest` (`src/native-test`, tarea `testNative`). Esa prueba solo corre en Linux: en la Mac el binario es para Linux. La corre el workflow `native.yml`, junto con la imagen (hadolint, usuario, HEALTHCHECK, Trivy), cuando cambian fraud-service, contracts o el BOM, en main, cada noche y a mano. No va en cada PR.
+- **En JVM, para desarrollar:** `./mvnw -f fraud-service/pom.xml io.quarkus:quarkus-maven-plugin:3.40.1:dev` (con el config-server levantado aparte).
+- Pruebas: `./mvnw -pl fraud-service -am test` (`@QuarkusTest` con PostgreSQL y Kafka de Testcontainers). Las mismas clases corren contra el binario con `@QuarkusIntegrationTest` (`src/native-test`, perfil Maven `native`: `verify -Pnative`). Esa prueba solo corre en Linux: en la Mac el binario es para Linux. La corre el workflow `native.yml`, junto con la imagen (hadolint, usuario, HEALTHCHECK, Trivy), cuando cambian fraud-service, contracts o el BOM, en main, cada noche y a mano. No va en cada PR.
 - La imagen es de tres etapas: Temurin arma las fuentes nativas, Mandrel 25 compila el binario y la imagen final es `ubi9-quarkus-micro-image`, sin JVM ni curl. Por eso el HEALTHCHECK usa bash `/dev/tcp`.
 
 ### Datos de prueba (BANK-75, BANK-121)
@@ -178,7 +178,7 @@ docker compose -f infra/docker-compose.yml down    # los apaga
 ### Kafka (eventos, BANK-67)
 Un solo nodo en modo KRaft (broker y controlador, sin ZooKeeper), `apache/kafka:4.3.1`. En Azure lo reemplaza Event Hubs (Standard o superior, endpoint Kafka en `:9093` con SASL_SSL) o Confluent Cloud; el código no cambia, solo la configuración.
 
-- Desde la máquina (servicios con `bootRun`): `localhost:9094`. Desde otro contenedor: `kafka:9092`. Son dos listeners porque Kafka le dice al cliente a qué dirección volver, y `localhost` dentro de un contenedor es el propio contenedor.
+- Desde la máquina (servicios levantados con Maven): `localhost:9094`. Desde otro contenedor: `kafka:9092`. Son dos listeners porque Kafka le dice al cliente a qué dirección volver, y `localhost` dentro de un contenedor es el propio contenedor.
 - Los topics no los crea la app: los crea `infra/kafka/create-topics.sh` (contenedor `kafka-init`), como lo hará Terraform en Azure. La creación automática está apagada, así que publicar en un topic con un nombre mal escrito falla.
 
 | Topic | Particiones | Para qué |
@@ -251,15 +251,14 @@ curl -X DELETE -H "Authorization: Bearer $ADM" \
 Solo `ADMIN` (un `CUSTOMER` recibe 403). Responde 409 si esa cuenta ya está en otro cliente o si el cliente ya tiene otra cuenta (hay que desvincular primero); repetir el mismo vínculo no cambia nada. El vínculo no aparece en las respuestas de la API.
 
 ### Versiones y configuración centralizadas
-- **`platform-bom/`**: las versiones de todo el sistema (Spring Boot, Spring Cloud, Spring Cloud Azure, parches de Jackson, springdoc), como el BOM corporativo de un banco. Cada servicio es un proyecto Gradle independiente que lo importa con `includeBuild('../platform-bom')`; para cambiar una versión se edita solo ese archivo.
+- **`platform-bom/`**: las versiones de todo el sistema (Spring Boot, Spring Cloud, Spring Cloud Azure, parches de Jackson, springdoc), como el BOM corporativo de un banco. Cada servicio es un módulo del mismo reactor Maven que lo importa en su `<dependencyManagement>` (`<type>pom</type>`, `<scope>import</scope>`); para cambiar una versión se edita solo ese archivo. `tests/perf` y `tests/e2e`, que no son módulos del reactor, lo importan igual pero necesitan `platform-bom` y `contracts` instalados antes en `~/.m2` (`./mvnw -pl platform-bom,contracts -am install -DskipTests`).
 - **`config-repo/`**: la configuración que sirve el config-server. `application.yml` es la común a todos (emisor y audiencia del token, roles) y `<servicio>.yml` la de cada uno. El repositorio es público, así que **aquí nunca van secretos**: las credenciales siguen en variables de entorno.
 
 ### config-server
 Se levanta **antes** que los servicios (puerto 8888):
 
 ```bash
-cd config-server
-./gradlew bootRun
+./mvnw -f config-server/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run
 curl http://localhost:8888/customers-service/default   # la configuración que recibirá customers-service
 ```
 
@@ -269,8 +268,7 @@ Lee `config-repo/` (otra carpeta con `CONFIG_REPO`). Un cambio en `config-repo/`
 Registro de servicios en el puerto 8761: cada servicio se anota con su nombre (`spring.application.name`) y los demás lo buscan por ese nombre. Es independiente del config-server y conviene levantarlo antes que los servicios:
 
 ```bash
-cd discovery-server
-./gradlew bootRun
+./mvnw -f discovery-server/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run
 ```
 
 - Panel: http://localhost:8761 (ahí aparece `CUSTOMERS-SERVICE` en `UP`).
@@ -283,8 +281,7 @@ cd discovery-server
 Necesita el config-server arriba y las variables `COSMOS_ENDPOINT` y `COSMOS_KEY`. Son opcionales `CONFIG_SERVER_URL` (por defecto `http://localhost:8888`), `EUREKA_URL` (por defecto `http://localhost:8761/eureka`), `REDIS_HOST` y `REDIS_PORT` (por defecto `localhost:6380`) y `AUTH_ISSUER_URI` y `AUTH_AUDIENCE` (por defecto el Keycloak local: `http://localhost:8180/realms/bank` y `bank-api`; en Azure apuntan a Microsoft Entra).
 
 ```bash
-cd customers-service
-./gradlew bootRun
+./mvnw -f customers-service/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run
 ```
 
 Si el config-server no responde, el servicio no arranca y lo indica en el log (`Could not locate PropertySource and the fail fast property is set`): es a propósito, para no arrancar sin configuración.
@@ -327,8 +324,7 @@ Los 401 y 403 responden en formato ProblemDetail (`application/problem+json`), i
 La API se usa por el **puerto 8080** con el prefijo `/api`: `GET http://localhost:8080/api/customers/me` llega a customers-service como `GET /customers/me`. Necesita el config-server; encuentra a customers-service por su nombre en Eureka.
 
 ```bash
-cd api-gateway
-./gradlew bootRun
+./mvnw -f api-gateway/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/customers/me
 ```
 
@@ -348,8 +344,7 @@ Orden de arranque: Docker → config-server → discovery-server → customers-s
 Cuentas, saldos y transferencias, en el **puerto 8082**. Spring MVC con hilos virtuales, JPA y PostgreSQL (`bank-postgres`, base y usuario `accounts`; ver `infra/postgres/init.sql`). Necesita el config-server y PostgreSQL arriba. La configuración está en `config-repo/accounts-service.yml`; en Azure la base se define con `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME` y `DB_PASSWORD` (por defecto, el contenedor local).
 
 ```bash
-cd accounts-service
-./gradlew bootRun
+./mvnw -f accounts-service/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run
 curl http://localhost:8082/actuator/health   # "db": UP
 ```
 
@@ -481,8 +476,7 @@ relay (cada 500 ms, lotes de 100) ─▶ Kafka (acks=all) ─▶ marca la fila c
 Depósitos y transferencias 100 % reactivos, en el **puerto 8086**: WebFlux + R2DBC + PostgreSQL (`bank-postgres`, base y usuario `ledger`), sin JPA (sin relaciones perezosas ni cascadas). Servicio nuevo y acotado a propósito: sin SAGA, sin mainframe emulado y sin Kafka (eso ya está probado en accounts-service); el objetivo es el stack reactivo-relacional en sí. Sin endpoint para abrir cuentas (fuera del alcance de E15): las de prueba las siembra `infra/seed-local.sh` directo en la base. La configuración está en `config-repo/ledger-service.yml`.
 
 ```bash
-cd ledger-service
-./gradlew bootRun
+./mvnw -f ledger-service/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run
 curl http://localhost:8086/actuator/health   # "db": UP
 ```
 
@@ -525,8 +519,7 @@ curl -X POST http://localhost:8086/transfers -H "Authorization: Bearer $TOKEN" \
 Avisa al cliente de lo que pasa en sus cuentas, a partir de los eventos de Kafka (E7). No tiene API pública ni ruta en el gateway: solo actuator en el puerto **8083** (`/actuator/health`).
 
 ```bash
-cd notifications-service
-./gradlew bootRun     # o infra/start-local.sh, que lo levanta después de accounts-service
+./mvnw -f notifications-service/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run   # o infra/start-local.sh, que lo levanta después de accounts-service
 ```
 
 - Consume `bank.transfers.v1` con el consumer group **`notifications-service`**. La primera vez que arranca el grupo lee el topic desde el principio, así que un evento publicado antes de desplegar el servicio también se avisa. Cada grupo lleva su propio offset: otro consumidor del mismo topic (fraud-service) no le quita mensajes.
@@ -567,33 +560,32 @@ docker exec bank-kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-serve
 
 ### Pruebas
 ```bash
-cd customers-service && ./gradlew test
-cd config-server && ./gradlew test
-cd discovery-server && ./gradlew test
-cd api-gateway && ./gradlew test
-cd accounts-service && ./gradlew test
-cd notifications-service && ./gradlew test
-cd contracts && ./gradlew test        # compatibilidad del contrato en el cable
+./mvnw -pl customers-service -am test
+./mvnw -pl config-server -am test
+./mvnw -pl discovery-server -am test
+./mvnw -pl api-gateway -am test
+./mvnw -pl accounts-service -am test
+./mvnw -pl notifications-service -am test
+./mvnw -pl contracts -am test        # compatibilidad del contrato en el cable
 ```
 
-Para medir la latencia de la comunicación accounts → customers con el entorno arriba: `cd tests/perf && ./gradlew run` ([detalle](tests/perf/README.md)).
+Para medir la latencia de la comunicación accounts → customers con el entorno arriba: `cd tests/perf && ./mvnw -q exec:java` ([detalle](tests/perf/README.md)).
 
 Prueba de punta a punta con el entorno arriba (login real, gateway, mainframe, Kafka y correos): `cd tests/e2e && ./mvnw test`, ~30 s ([detalle](tests/e2e/README.md), BANK-88).
 No necesitan el config-server ni Eureka encendidos (las de customers-service leen `config-repo/` directamente y no se registran) ni credenciales de Azure (Cosmos está simulado), pero sí Docker encendido: Testcontainers levanta Redis para las pruebas de cache y un Keycloak con `infra/keycloak/bank-realm.json` para probar la seguridad con tokens reales (firma, `iss`, `aud`, roles y `oid`), tanto en customers-service como en el api-gateway (este último frente a un customers-service simulado). En accounts-service levanta un PostgreSQL real: se prueban las migraciones, la validación del esquema y sus restricciones; el customers-service simulado es un servidor gRPC en memoria con el mismo contrato.
 
 ### Escenarios de negocio (BDD con Cucumber, BANK-87)
-Las reglas de una transferencia están escritas en español en `accounts-service/src/test/resources/features/transferencias.feature`: el core registra, fondos insuficientes, monedas distintas, el core rechaza (REVERSAL), el core no responde (pendiente que termina el recuperador). Cada escenario corre contra la API real con PostgreSQL, Kafka y el mainframe emulado, y comprueba al final que el banco no creó ni perdió dinero. Son parte de `./gradlew test` y de la CI.
+Las reglas de una transferencia están escritas en español en `accounts-service/src/test/resources/features/transferencias.feature`: el core registra, fondos insuficientes, monedas distintas, el core rechaza (REVERSAL), el core no responde (pendiente que termina el recuperador). Cada escenario corre contra la API real con PostgreSQL, Kafka y el mainframe emulado, y comprueba al final que el banco no creó ni perdió dinero. Son parte de `./mvnw test` y de la CI.
 
 ```bash
-cd accounts-service
-./gradlew test --tests '*TransferenciasBddTest'   # solo los escenarios
-open build/reports/cucumber/transferencias.html   # el reporte: cada paso en verde o en rojo
+./mvnw -pl accounts-service -am test -Dtest=TransferenciasBddTest -Dsurefire.failIfNoSpecifiedTests=false   # solo los escenarios
+open accounts-service/target/cucumber-reports/transferencias.html   # el reporte: cada paso en verde o en rojo
 ```
 
 Para un escenario nuevo, se escribe el texto en el `.feature` y, si usa una frase nueva, su paso en `bdd/TransferenciaSteps.java`. Los montos se escriben como en la API (`104.13`).
 
 ### CI (GitHub Actions, BANK-83)
-Cada PR a `main` corre `.github/workflows/ci.yml`: las pruebas de los 10 módulos en paralelo, en una máquina Linux de GitHub, con la caché de Gradle. Tarda unos 3 minutos. **No se puede mergear si el check `ci-ok` no está en verde**: es lo que exige la ruleset `protect-main`.
+Cada PR a `main` corre `.github/workflows/ci.yml`: las pruebas de los 10 módulos en paralelo, en una máquina Linux de GitHub, con la caché de Maven. Tarda unos 3 minutos. **No se puede mergear si el check `ci-ok` no está en verde**: es lo que exige la ruleset `protect-main`.
 
 - **Por qué falló:** en el PR, *Checks → ci* → el job del módulo en rojo. El resumen dice cuántas pruebas corrieron, cuáles fallaron y con qué mensaje (lo arma `.github/scripts/test-summary.py` leyendo los XML). Los reportes HTML completos quedan como artifact `reportes-<módulo>` por 7 días.
 - **Pasa en tu Mac y falla en la CI:** la CI corre en Linux, y hay diferencias reales. La primera que encontró: allí `Instant.now()` tiene nanosegundos y PostgreSQL guarda microsegundos, así que toda fecha que se guarda pasa por `Timestamps.now()`.
@@ -615,7 +607,7 @@ Cuando las pruebas pasan, el job `sonar` analiza **el repo entero en un solo pro
 | Security hotspots revisados | 100 % |
 
 - En el PR, SonarCloud deja un comentario con el resultado y el enlace a cada hallazgo.
-- La cobertura de un módulo en local: `./gradlew test` deja el reporte en `build/reports/jacoco/test/html/index.html` (JaCoCo está en `gradle/quality.gradle`, que aplican todos los módulos).
+- La cobertura de un módulo en local: `./mvnw test` deja el reporte en `target/site/jacoco/index.html` (`jacoco-maven-plugin`, en el `pom.xml` de cada módulo; en los de Quarkus lee el `.exec` que deja `quarkus-jacoco` en vez de instrumentar con su propio agente).
 - El plan gratis no permite un gate propio. Con pocas líneas nuevas (menos de 20), SonarCloud no aplica las condiciones de cobertura ni de duplicación.
 - No corre en PRs de forks ni de Dependabot, porque GitHub no les pasa el secret `SONAR_TOKEN`. Ahí `ci-ok` acepta que Sonar quede sin correr.
 

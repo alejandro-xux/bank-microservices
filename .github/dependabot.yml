@@ -3,8 +3,8 @@
 # no recibe el secret, ci-ok lo acepta)
 version: 2
 updates:
-  # Cada módulo es un proyecto Gradle aparte; las versiones comunes viven en platform-bom
-  - package-ecosystem: gradle
+  # Cada directorio tiene su propio pom.xml, que Dependabot revisa aparte; las versiones comunes viven en platform-bom
+  - package-ecosystem: maven
     directories:
       - /platform-bom
       - /contracts
@@ -25,9 +25,9 @@ updates:
     # Separar las menores una por una dio 20 PRs (cada dependencia en cada uno de los 9 proyectos): las peligrosas ya
     # no entran (ver ignore), así que agruparlas es seguro
     groups:
-      gradle-parches:
+      maven-parches:
         update-types: [patch]
-      gradle-menores:
+      maven-menores:
         update-types: [minor]
     # Subir Spring Boot, Spring Cloud o Spring gRPC de versión menor o mayor es una migración coordinada (van juntos):
     # se planifica como un ticket, no llega en un PR automático. Sus parches sí llegan. La primera corrida agrupó

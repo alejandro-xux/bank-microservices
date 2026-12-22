@@ -3,7 +3,7 @@
 `accounts_bench.py` mide las tres versiones del mismo accounts con las mismas reglas. Solo usa la biblioteca estándar de Python y la CLI de Docker.
 
 ```bash
-# Con el entorno local en bootRun (infra/start-local.sh) y las tres imágenes construidas:
+# Con el entorno local levantado con Maven (infra/start-local.sh) y las tres imágenes construidas:
 infra/build-images.sh accounts-service accounts-service-quarkus
 docker build -f accounts-service-quarkus/Dockerfile.native -t bank-accounts-service-quarkus-native:local .
 docker stop bank-fraud-service   # si corre: que no compita por la CPU durante la carga
@@ -14,7 +14,7 @@ python3 -I tests/bench/accounts_bench.py --runs 5 --warmup 30 --seconds 30 --thr
 - **Mismas condiciones:**
     - cada corrida levanta la versión en un contenedor nuevo, con `--memory 768m --cpus 2`;
     - misma red, misma base, mismo Kafka y mismo core emulado del compose;
-    - el config-server y customers son los de bootRun, por el host;
+    - el config-server y customers son los de Maven, por el host;
     - sin Eureka, así el gateway no le manda tráfico.
 - **Arranque:** de `docker start` a la readiness en 200, preguntando cada 20 ms.
 - **Primera petición:** `GET /accounts/me` apenas está listo. En frío pasa por gRPC a customers y por la base.

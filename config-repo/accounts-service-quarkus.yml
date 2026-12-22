@@ -44,6 +44,6 @@ bank:
       every: 1h
       retention: 7d
       batch-size: 1000
-  # Kafka del compose por su puerta del host en bootRun; en contenedores llega KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+  # Kafka del compose por su puerta del host con Maven; en contenedores llega KAFKA_BOOTSTRAP_SERVERS=kafka:9092
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9094}

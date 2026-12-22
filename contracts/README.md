@@ -10,16 +10,17 @@ Contratos de la comunicación **interna** entre servicios: llamadas gRPC y event
 
 `TransferTopics` y `FraudTopics` (Java) tienen los nombres de los topics, de los DLT y de los headers (`event-type`, `event-id`), para que productor y consumidor no los escriban a mano. Los topics los crea `infra/kafka/create-topics.sh`, no la app.
 
-El código Java se genera aquí **una sola vez** (`./gradlew build`) y los servicios lo usan como dependencia:
+El código Java se genera aquí a partir de los `.proto` (`./mvnw -pl contracts -am compile`, o automáticamente cuando se compila cualquier módulo que depende de `contracts`, porque todos viven en el mismo reactor Maven) y los servicios lo usan como una dependencia más:
 
-```groovy
-// settings.gradle del servicio
-includeBuild('../contracts')
-// build.gradle del servicio
-implementation 'com.alejandro.bank:contracts'
+```xml
+<!-- pom.xml del servicio -->
+<dependency>
+    <groupId>com.alejandro.bank</groupId>
+    <artifactId>contracts</artifactId>
+</dependency>
 ```
 
-El código generado queda en `build/` y no se sube al repo; lo que se versiona es el `.proto`.
+El código generado queda en `target/generated-sources/protobuf/` y no se sube al repo; lo que se versiona es el `.proto`.
 
 ## Cómo cambiar un contrato sin romper a nadie
 

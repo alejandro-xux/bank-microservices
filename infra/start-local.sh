@@ -2,7 +2,7 @@
 # Levanta el entorno local en orden y espera a que cada pieza esté sana (BANK-49):
 #   Docker (Redis, PostgreSQL, Keycloak, Kafka, Mailpit y el mainframe emulado) → config-server → discovery-server → customers-service
 #   → accounts-service → ledger-service → notifications-service → api-gateway
-# Uso: infra/start-local.sh                los servicios con bootRun (para desarrollar: cambias código y reinicias uno)
+# Uso: infra/start-local.sh                los servicios con Maven (spring-boot:run; para desarrollar: cambias código y reinicias uno)
 #      infra/start-local.sh --containers   los servicios también en contenedores, como en producción (BANK-93)
 # Apagar: infra/stop-local.sh [--containers] [--all]
 set -euo pipefail
@@ -37,7 +37,8 @@ wait_for() {
   done
 }
 
-# Arranca un servicio con bootRun (si su puerto no responde) y espera su health
+# Arranca un servicio con Maven (si su puerto no responde) y espera su health. Por coordenadas completas: un ~/.m2
+# recién creado (o el de otra persona) no resuelve el prefijo corto "spring-boot" sin historial previo de uso.
 start() {
   local name=$1 port=$2 health="http://localhost:$2$3"
   if curl -s -o /dev/null "http://localhost:$port"; then
@@ -45,7 +46,8 @@ start() {
     return
   fi
   printf "• %-18s :%s … " "$name" "$port"
-  (cd "$ROOT/$name" && nohup ./gradlew bootRun -q > "$LOGS/$name.log" 2>&1 &)
+  (cd "$ROOT/$name" && nohup "$ROOT/mvnw" -q -f pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run \
+    > "$LOGS/$name.log" 2>&1 &)
   if wait_for "$health" 180; then
     echo "UP"
   else
@@ -89,8 +91,8 @@ echo "• redis :6380, postgres :5433, keycloak :8180, kafka :9094 (topics listo
 
 if $CONTAINERS; then
   # Los dos modos usan los mismos puertos (8080, 8761): no se mezclan
-  if pgrep -f 'bootRun|ServiceApplication|ServerApplication|ApiGatewayApplication' > /dev/null; then
-    echo "✗ Hay servicios corriendo con bootRun: apágalos con infra/stop-local.sh antes de usar --containers" >&2
+  if pgrep -f 'ServiceApplication|ServerApplication|ApiGatewayApplication' > /dev/null; then
+    echo "✗ Hay servicios corriendo con Maven: apágalos con infra/stop-local.sh antes de usar --containers" >&2
     exit 1
   fi
   echo "▶ Servicios en contenedores (construye las imágenes que falten o hayan cambiado)"
