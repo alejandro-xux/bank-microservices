@@ -45,14 +45,14 @@
 			<dependency>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-dependencies</artifactId>
-				<version>4.0.8</version>
+				<version>4.0.11</version>
 				<type>pom</type>
 				<scope>import</scope>
 			</dependency>
 			<dependency>
 				<groupId>org.springframework.cloud</groupId>
 				<artifactId>spring-cloud-dependencies</artifactId>
-				<version>2025.1.3</version>
+				<version>2025.1.6</version>
 				<type>pom</type>
 				<scope>import</scope>
 			</dependency>
@@ -98,17 +98,17 @@
 			<dependency>
 				<groupId>org.apache.tomcat.embed</groupId>
 				<artifactId>tomcat-embed-core</artifactId>
-				<version>11.0.27</version>
+				<version>11.0.30</version>
 			</dependency>
 			<dependency>
 				<groupId>org.apache.tomcat.embed</groupId>
 				<artifactId>tomcat-embed-el</artifactId>
-				<version>11.0.27</version>
+				<version>11.0.30</version>
 			</dependency>
 			<dependency>
 				<groupId>org.apache.tomcat.embed</groupId>
 				<artifactId>tomcat-embed-websocket</artifactId>
-				<version>11.0.27</version>
+				<version>11.0.30</version>
 			</dependency>
 			<!-- Panel web de Eureka (discovery-server) -->
 			<dependency>
