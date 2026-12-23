@@ -164,7 +164,10 @@ Servicio nuevo en Quarkus **reactivo de punta a punta**: Mutiny (`Uni`/`Multi`) 
   ```bash
   docker run --rm --network bank-microservices_default -v "$PWD/infra/kafka:/scripts:ro" --entrypoint /bin/bash apache/kafka:4.3.1 /scripts/create-topics.sh
   ```
-- **Para desarrollar:** `./mvnw -f activity-service/pom.xml io.quarkus:quarkus-maven-plugin:3.40.1:dev` (con el config-server levantado aparte).
+- **Consulta (BANK-126):** `GET /activity?accountId=<uuid>&page=0&size=20`. Devuelve la actividad de una cuenta, de la más reciente a la más antigua, con `items`, `page`, `size`, `totalElements` y `totalPages`, igual que `/accounts/{id}/movements`. `size` va de 1 a 50. Los errores salen como 400, 401, 403 o 503 ProblemDetail.
+  - **Quién puede verla:** `ADMIN` cualquier cuenta. `CUSTOMER` solo las suyas, y eso lo decide **accounts-service**: activity le pregunta `GET /accounts/{id}` con el token del propio usuario. Si accounts responde 200, la cuenta es suya; con 403 o 404, activity devuelve 403. Si no responde, o tarda más de 2 s, devuelve 503. La regla del dueño vive en un solo lugar.
+  - La página y el total se consultan en paralelo (`Uni.combine`), sin bloquear el event loop.
+- **Para desarrollar:** `./mvnw -f activity-service/pom.xml io.quarkus:quarkus-maven-plugin:3.40.1:dev` (con el config-server levantado aparte; para `GET /activity` como CUSTOMER, también accounts-service y customers-service: `infra/start-local.sh`).
 - Pruebas: `./mvnw -pl activity-service -am test` (`@QuarkusTest` con PostgreSQL y Kafka de Testcontainers).
 - Imagen JVM (fast-jar), como accounts-service-quarkus: `infra/build-images.sh activity-service`. En contenedores va en el perfil `app`.
 

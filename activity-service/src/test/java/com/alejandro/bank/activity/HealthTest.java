@@ -37,7 +37,7 @@ public class HealthTest {
 
     @Test
     void aValidTokenPassesTheCheck() {
-        // GET /activity llega en BANK-126: con un token válido la respuesta es 404, no 401
-        given().header("Authorization", Tokens.admin()).when().get("/activity").then().statusCode(404);
+        // Una ruta que no existe: con un token válido la respuesta es 404, no 401
+        given().header("Authorization", Tokens.admin()).when().get("/no-existe").then().statusCode(404);
     }
 }

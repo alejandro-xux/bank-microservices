@@ -74,6 +74,12 @@
 			<groupId>io.quarkus</groupId>
 			<artifactId>quarkus-rest-jackson</artifactId>
 		</dependency>
+		<!-- REST Client reactivo (devuelve Uni): pregunta a accounts-service si la cuenta es del cliente, con su
+		     propio token (BANK-126) -->
+		<dependency>
+			<groupId>io.quarkus</groupId>
+			<artifactId>quarkus-rest-client</artifactId>
+		</dependency>
 		<!-- La app lee y escribe con el cliente reactivo (io.vertx.mutiny.sqlclient.Pool): nada bloquea el event loop -->
 		<dependency>
 			<groupId>io.quarkus</groupId>
