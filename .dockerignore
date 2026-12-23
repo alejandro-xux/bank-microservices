@@ -3,7 +3,6 @@
 # solo lo que hace falta para compilar; nada de target/, .git/, .local/ (logs) ni archivos de entorno
 *
 !pom.xml
-!mvnw
 !.mvn
 !platform-bom
 !contracts

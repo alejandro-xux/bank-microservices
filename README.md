@@ -41,6 +41,12 @@ Los dos modos usan los mismos puertos, así que no se mezclan: `--containers` se
 ### Imágenes de los servicios (BANK-92)
 Cada servicio tiene su `Dockerfile` en dos etapas: compila con el JDK 21 y Maven, y la imagen final lleva solo el JRE 21 (`eclipse-temurin:21-jre-noble`, elegida en el spike BANK-91) y la aplicación separada en capas. Se construyen desde la raíz del repo, porque el reactor de Maven necesita ahí los 11 módulos (`platform-bom` y `contracts` incluidos).
 
+**Maven dentro de la imagen (BANK-134).** Los Dockerfiles no usan `./mvnw`: instalan Maven 3.10.0, la versión del wrapper, con `ADD --checksum=sha256:…` en una capa anterior al código, y compilan con `mvn`.
+- **Por qué.** Antes el wrapper bajaba Maven de Maven Central en cada imagen de cada corrida de la CI, y en horas de 429 fallaban jobs.
+- **Cómo evita la descarga.** Con checksum, BuildKit usa el sha256 como clave de caché: si la capa ya está, no toca la red, y un cambio de código no la invalida.
+- **Al subir el wrapper**, hay que subir también la versión y el sha256 en los Dockerfiles. El sha256 se saca del `.tar.gz` verificado contra el `.sha512` de Maven Central, porque BuildKit solo acepta sha256. `infra/check-maven-version.sh`, que corre en la CI, frena una diferencia de versión.
+- **Las dependencias** se siguen bajando en cada build. Para los errores transitorios, `.mvn/maven.config` sube los reintentos del resolver (429 y 503) de 3 a 6.
+
 ```bash
 infra/build-images.sh                      # las 6 imágenes (bank-<servicio>:local) y su revisión
 infra/build-images.sh accounts-service     # solo una

@@ -6,7 +6,16 @@
 # --- Construccion ---------------------------------------------------------------------------------------
 FROM eclipse-temurin:21-jdk-noble@sha256:a14f6874e06bff96fbb3eba067a30fdb3581cf6ec59e1666b0e32b8635242138 AS build
 WORKDIR /src
-COPY mvnw mvnw
+# Maven 3.10.0, la misma versión que el wrapper (.mvn/wrapper/maven-wrapper.properties), en una capa ANTES del código
+# (BANK-134). Antes ./mvnw lo bajaba de Maven Central en la capa del build, que se rehace con cada cambio de código:
+# cada corrida de la CI lo pedía una vez por imagen, y en horas de 429 fallaban jobs. Con --checksum, BuildKit usa el
+# sha256 como clave de caché y no toca la red si la capa ya está (la caché type=gha de la CI la guarda en cada push a
+# main). El sha256 es el del .tar.gz verificado contra el .sha512 que publica Maven Central (BuildKit solo acepta
+# sha256). Al subir el wrapper, subir aquí la versión y el checksum (infra/check-maven-version.sh lo revisa)
+ADD --checksum=sha256:a46cc51bc74fa23fd267c7a0b9132b146dcf526da60d31aa5174e565632e9e0e \
+    https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.10.0/apache-maven-3.10.0-bin.tar.gz /tmp/maven.tar.gz
+RUN tar -xzf /tmp/maven.tar.gz -C /opt && rm /tmp/maven.tar.gz \
+ && ln -s /opt/apache-maven-3.10.0/bin/mvn /usr/local/bin/mvn
 COPY .mvn .mvn
 # A diferencia de includeBuild en Gradle, el pom.xml raíz necesita que EXISTAN en disco todos los módulos de
 # <modules> para poder resolver el reactor, aunque -pl solo compile uno. Con 10 módulos en el reactor esto
@@ -27,10 +36,11 @@ COPY accounts-service-quarkus accounts-service-quarkus
 COPY fraud-service fraud-service
 COPY activity-service activity-service
 WORKDIR /src
-# ./mvnw (como gradlew) baja su propia distribución de Maven: la imagen no necesita tenerlo instalado.
+# mvn es el de la capa de arriba (BANK-134), no ./mvnw: así no se baja Maven en cada build.
 # -am construye tambien platform-bom (dependencia del reactor) antes de empaquetar discovery-server. La
-# cache de .m2 queda en BuildKit entre construcciones, igual que la de Gradle
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -q -pl discovery-server -am package -DskipTests \
+# cache de .m2 queda en BuildKit entre construcciones (solo en la máquina que construye: en la CI cada job empieza
+# vacío, por eso los reintentos de .mvn/maven.config)
+RUN --mount=type=cache,target=/root/.m2 mvn -q -pl discovery-server -am package -DskipTests \
  && cp discovery-server/target/discovery-server-*.jar /app.jar
 WORKDIR /
 RUN java -Djarmode=tools -jar /app.jar extract --layers --destination /extracted
