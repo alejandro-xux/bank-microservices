@@ -18,6 +18,11 @@ quarkus:
     token:
       issuer: ${AUTH_ISSUER_URI:http://localhost:8180/realms/bank}
       audience: ${AUTH_AUDIENCE:bank-api}
+  # accounts-service decide si una cuenta es del cliente (BANK-126): directo, sin pasar por el gateway (es una llamada
+  # entre servicios). Fuera de Docker por su puerto del host; en contenedores llega ACCOUNTS_SERVICE_URL
+  rest-client:
+    accounts:
+      url: ${ACCOUNTS_SERVICE_URL:http://localhost:8082}
 # Kafka del compose por su puerta del host fuera de Docker; en contenedores llega KAFKA_BOOTSTRAP_SERVERS=kafka:9092
 # (BANK-125: los consumidores de transferencias y fraude)
 kafka:

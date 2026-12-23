@@ -261,6 +261,8 @@ services:
       <<: *entorno
       # Las claves de Keycloak por la red interna (el emisor de los tokens sigue siendo localhost:8180)
       AUTH_JWKS_URI: http://keycloak:8080/realms/bank/protocol/openid-connect/certs
+      # Quién es dueño de cada cuenta (BANK-126). Sin depends_on: solo se llama al consultar, no para arrancar
+      ACCOUNTS_SERVICE_URL: http://accounts-service:8082
     depends_on:
       config-server: {condition: service_healthy}
       keycloak: {condition: service_healthy}

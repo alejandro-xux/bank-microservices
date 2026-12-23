@@ -20,6 +20,7 @@ import java.util.Map;
 // - PostgreSQL (la misma imagen que docker-compose): la base de la actividad, con el esquema de Flyway
 // - Kafka como el del compose (BANK-125): sin creación automática de topics, así que se crean aquí con las mismas
 //   particiones que infra/kafka/create-topics.sh (los dos que consume y la DLT propia)
+// - un accounts-service de mentira (FakeAccounts): GET /activity le pregunta si la cuenta es del cliente (BANK-126)
 // - una llave RSA propia para firmar los tokens (Tokens), validados con la misma configuración OIDC de producción
 public class ActivityTestResource implements QuarkusTestResourceLifecycleManager {
 
@@ -35,6 +36,7 @@ public class ActivityTestResource implements QuarkusTestResourceLifecycleManager
         POSTGRES.start();
         KAFKA.start();
         createTopics();
+        String accounts = FakeAccounts.start();
         return Map.of(
                 "quarkus.spring-cloud-config.enabled", "false",
                 // Las dos caras de la misma base (spike BANK-123): la reactiva no se deriva de la de JDBC
@@ -44,6 +46,7 @@ public class ActivityTestResource implements QuarkusTestResourceLifecycleManager
                 "quarkus.datasource.username", POSTGRES.getUsername(),
                 "quarkus.datasource.password", POSTGRES.getPassword(),
                 "kafka.bootstrap.servers", KAFKA.getBootstrapServers(),
+                "quarkus.rest-client.accounts.url", accounts,
                 "quarkus.oidc.public-key", Base64.getEncoder().encodeToString(KEYS.getPublic().getEncoded()),
                 "quarkus.oidc.token.issuer", ISSUER,
                 "quarkus.oidc.token.audience", "bank-api");
@@ -51,6 +54,7 @@ public class ActivityTestResource implements QuarkusTestResourceLifecycleManager
 
     @Override
     public void stop() {
+        FakeAccounts.stop();
         KAFKA.stop();
         POSTGRES.stop();
     }
