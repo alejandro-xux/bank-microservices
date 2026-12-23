@@ -258,7 +258,7 @@ Solo `ADMIN` (un `CUSTOMER` recibe 403). Responde 409 si esa cuenta ya está en 
 Se levanta **antes** que los servicios (puerto 8888):
 
 ```bash
-./mvnw -f config-server/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run
+./mvnw -f config-server/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.11:run
 curl http://localhost:8888/customers-service/default   # la configuración que recibirá customers-service
 ```
 
@@ -268,7 +268,7 @@ Lee `config-repo/` (otra carpeta con `CONFIG_REPO`). Un cambio en `config-repo/`
 Registro de servicios en el puerto 8761: cada servicio se anota con su nombre (`spring.application.name`) y los demás lo buscan por ese nombre. Es independiente del config-server y conviene levantarlo antes que los servicios:
 
 ```bash
-./mvnw -f discovery-server/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run
+./mvnw -f discovery-server/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.11:run
 ```
 
 - Panel: http://localhost:8761 (ahí aparece `CUSTOMERS-SERVICE` en `UP`).
@@ -281,7 +281,7 @@ Registro de servicios en el puerto 8761: cada servicio se anota con su nombre (`
 Necesita el config-server arriba y las variables `COSMOS_ENDPOINT` y `COSMOS_KEY`. Son opcionales `CONFIG_SERVER_URL` (por defecto `http://localhost:8888`), `EUREKA_URL` (por defecto `http://localhost:8761/eureka`), `REDIS_HOST` y `REDIS_PORT` (por defecto `localhost:6380`) y `AUTH_ISSUER_URI` y `AUTH_AUDIENCE` (por defecto el Keycloak local: `http://localhost:8180/realms/bank` y `bank-api`; en Azure apuntan a Microsoft Entra).
 
 ```bash
-./mvnw -f customers-service/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run
+./mvnw -f customers-service/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.11:run
 ```
 
 Si el config-server no responde, el servicio no arranca y lo indica en el log (`Could not locate PropertySource and the fail fast property is set`): es a propósito, para no arrancar sin configuración.
@@ -324,7 +324,7 @@ Los 401 y 403 responden en formato ProblemDetail (`application/problem+json`), i
 La API se usa por el **puerto 8080** con el prefijo `/api`: `GET http://localhost:8080/api/customers/me` llega a customers-service como `GET /customers/me`. Necesita el config-server; encuentra a customers-service por su nombre en Eureka.
 
 ```bash
-./mvnw -f api-gateway/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run
+./mvnw -f api-gateway/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.11:run
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/customers/me
 ```
 
@@ -344,7 +344,7 @@ Orden de arranque: Docker → config-server → discovery-server → customers-s
 Cuentas, saldos y transferencias, en el **puerto 8082**. Spring MVC con hilos virtuales, JPA y PostgreSQL (`bank-postgres`, base y usuario `accounts`; ver `infra/postgres/init.sql`). Necesita el config-server y PostgreSQL arriba. La configuración está en `config-repo/accounts-service.yml`; en Azure la base se define con `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME` y `DB_PASSWORD` (por defecto, el contenedor local).
 
 ```bash
-./mvnw -f accounts-service/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run
+./mvnw -f accounts-service/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.11:run
 curl http://localhost:8082/actuator/health   # "db": UP
 ```
 
@@ -476,7 +476,7 @@ relay (cada 500 ms, lotes de 100) ─▶ Kafka (acks=all) ─▶ marca la fila c
 Depósitos y transferencias 100 % reactivos, en el **puerto 8086**: WebFlux + R2DBC + PostgreSQL (`bank-postgres`, base y usuario `ledger`), sin JPA (sin relaciones perezosas ni cascadas). Servicio nuevo y acotado a propósito: sin SAGA, sin mainframe emulado y sin Kafka (eso ya está probado en accounts-service); el objetivo es el stack reactivo-relacional en sí. Sin endpoint para abrir cuentas (fuera del alcance de E15): las de prueba las siembra `infra/seed-local.sh` directo en la base. La configuración está en `config-repo/ledger-service.yml`.
 
 ```bash
-./mvnw -f ledger-service/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run
+./mvnw -f ledger-service/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.11:run
 curl http://localhost:8086/actuator/health   # "db": UP
 ```
 
@@ -519,7 +519,7 @@ curl -X POST http://localhost:8086/transfers -H "Authorization: Bearer $TOKEN" \
 Avisa al cliente de lo que pasa en sus cuentas, a partir de los eventos de Kafka (E7). No tiene API pública ni ruta en el gateway: solo actuator en el puerto **8083** (`/actuator/health`).
 
 ```bash
-./mvnw -f notifications-service/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run   # o infra/start-local.sh, que lo levanta después de accounts-service
+./mvnw -f notifications-service/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.11:run   # o infra/start-local.sh, que lo levanta después de accounts-service
 ```
 
 - Consume `bank.transfers.v1` con el consumer group **`notifications-service`**. La primera vez que arranca el grupo lee el topic desde el principio, así que un evento publicado antes de desplegar el servicio también se avisa. Cada grupo lleva su propio offset: otro consumidor del mismo topic (fraud-service) no le quita mensajes.
