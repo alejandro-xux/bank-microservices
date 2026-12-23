@@ -25,6 +25,7 @@ COPY notifications-service notifications-service
 COPY api-gateway api-gateway
 COPY accounts-service-quarkus accounts-service-quarkus
 COPY fraud-service fraud-service
+COPY activity-service activity-service
 WORKDIR /src
 # ./mvnw (como gradlew) baja su propia distribución de Maven: la imagen no necesita tenerlo instalado.
 # -am construye tambien platform-bom (dependencia del reactor) antes de empaquetar discovery-server. La

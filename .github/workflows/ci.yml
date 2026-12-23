@@ -1,5 +1,5 @@
 # CI de bank-microservices (BANK-83, medida en el spike BANK-82; Maven desde BANK-111). Cada PR a main corre las
-# pruebas de los 10 módulos en paralelo, y protect-main exige el check ci-ok para mergear. Todos son módulos de un
+# pruebas de los 11 módulos en paralelo, y protect-main exige el check ci-ok para mergear. Todos son módulos de un
 # mismo reactor Maven (platform-bom y contracts incluidos), así que se prueba completo en su job con -am: siempre
 # todos, porque un cambio en contracts o en el BOM afecta a los demás
 name: ci
@@ -37,6 +37,7 @@ jobs:
           - notifications-service
           - fraud-service
           - ledger-service
+          - activity-service
           - api-gateway
           - config-server
           - discovery-server
@@ -45,7 +46,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # cache: maven cachea ~/.m2/repository entre corridas, con la misma clave (hash de los pom.xml) para los
-      # 10 jobs de la matriz: el primero en terminar la escribe, los demás la leen (como la de Gradle antes)
+      # 11 jobs de la matriz: el primero en terminar la escribe, los demás la leen (como la de Gradle antes)
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin
@@ -62,7 +63,7 @@ jobs:
         run: python3 -I .github/scripts/test-summary.py "${{ matrix.module }}" >> "$GITHUB_STEP_SUMMARY"
 
       # Lo que necesita el análisis único de Sonar (BANK-84): clases de main y de pruebas, y la cobertura de JaCoCo.
-      # Una sola ruta de XML para los 10 módulos (jacoco-maven-plugin siempre escribe jacoco.xml, a diferencia de
+      # Una sola ruta de XML para los 11 módulos (jacoco-maven-plugin siempre escribe jacoco.xml, a diferencia de
       # Gradle, que lo llamaba distinto en los módulos Quarkus): simplifica sonar-project.properties
       - name: Insumos para Sonar
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -107,10 +108,10 @@ jobs:
           cache: maven
 
       # Con Maven, a diferencia de Gradle, no hace falta descubrir las rutas de los jars módulo por módulo (la tarea
-      # sonarLibraries de gradle/quality.gradle, que corría ./gradlew una vez por módulo): los 10 módulos del reactor
+      # sonarLibraries de gradle/quality.gradle, que corría ./gradlew una vez por módulo): los 11 módulos del reactor
       # comparten un solo repositorio local. Alcanza con bajar las dependencias (sin compilar ni probar, eso ya lo
       # hizo el job test) y apuntar sonar.java.libraries/test.libraries a ~/.m2 entero
-      - name: Dependencias (un solo repositorio local para los 10 módulos)
+      - name: Dependencias (un solo repositorio local para los 11 módulos)
         run: |
           # El alias dependency:go-offline necesita resolver el prefijo "dependency" contra el grupo de plugins de
           # Maven Central, algo que un ~/.m2 recién creado (el de este runner) no puede hacer sin más: "No plugin
@@ -227,6 +228,7 @@ jobs:
           - accounts-service-quarkus
           - notifications-service
           - ledger-service
+          - activity-service
           - api-gateway
     env:
       HADOLINT_VERSION: 2.15.1
@@ -304,7 +306,7 @@ jobs:
 
       - name: Construir las imágenes y el core emulado
         run: |
-          for service in config-server discovery-server customers-service accounts-service accounts-service-quarkus notifications-service ledger-service api-gateway; do
+          for service in config-server discovery-server customers-service accounts-service accounts-service-quarkus notifications-service ledger-service activity-service api-gateway; do
             echo "::group::$service"
             docker buildx build --load -f "$service/Dockerfile" -t "bank-$service:local" \
               --cache-from "type=gha,scope=$service" .

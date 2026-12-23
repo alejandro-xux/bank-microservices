@@ -21,3 +21,8 @@ REVOKE ALL ON DATABASE fraud FROM PUBLIC;
 CREATE ROLE ledger LOGIN PASSWORD 'ledger-local';
 CREATE DATABASE ledger OWNER ledger;
 REVOKE ALL ON DATABASE ledger FROM PUBLIC;
+
+-- activity-service (E16, BANK-124): la actividad de cada cuenta, armada con los eventos de Kafka, con Quarkus reactivo
+CREATE ROLE activity LOGIN PASSWORD 'activity-local';
+CREATE DATABASE activity OWNER activity;
+REVOKE ALL ON DATABASE activity FROM PUBLIC;

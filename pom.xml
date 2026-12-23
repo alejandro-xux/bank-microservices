@@ -35,5 +35,6 @@
 		<module>api-gateway</module>
 		<module>accounts-service-quarkus</module>
 		<module>fraud-service</module>
+		<module>activity-service</module>
 	</modules>
 </project>

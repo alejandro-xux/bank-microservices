@@ -13,6 +13,7 @@ programación reactiva, Kafka, Azure y Quarkus.
 | accounts-service | Spring MVC + JPA + PostgreSQL |
 | accounts-service-quarkus | La misma cuenta en Quarkus 3.40 (E14, en migración): Quarkus REST + Hibernate Panache sobre la misma base, el mismo contrato. Ver abajo |
 | ledger-service | Spring WebFlux + R2DBC + PostgreSQL (E15): depósitos y transferencias 100 % reactivos, sin JPA. Ver abajo |
+| activity-service | Quarkus 3.40 **reactivo** (Mutiny + cliente reactivo de PostgreSQL) (E16): la actividad de cada cuenta a partir de los eventos de Kafka, consulta paginada y en vivo (SSE). Ver abajo |
 | notifications-service | Spring Kafka + PostgreSQL: avisos al cliente a partir de los eventos (sin API pública) |
 | fraud-service | Quarkus 3.40 **nativo** (GraalVM/Mandrel) + Kafka + PostgreSQL: revisa cada transferencia completada (E14, sin API pública). Ver abajo |
 | contracts | Contratos internos: gRPC (`customers.proto`) y eventos de Kafka (`transfer_events.proto`), con su código generado compartido por los servicios ([detalle](contracts/README.md)) |
@@ -142,6 +143,20 @@ docker exec bank-postgres psql -U fraud -d fraud -c "SELECT reviewed_at, transfe
 - **En JVM, para desarrollar:** `./mvnw -f fraud-service/pom.xml io.quarkus:quarkus-maven-plugin:3.40.1:dev` (con el config-server levantado aparte).
 - Pruebas: `./mvnw -pl fraud-service -am test` (`@QuarkusTest` con PostgreSQL y Kafka de Testcontainers). Las mismas clases corren contra el binario con `@QuarkusIntegrationTest` (`src/native-test`, perfil Maven `native`: `verify -Pnative`). Esa prueba solo corre en Linux: en la Mac el binario es para Linux. La corre el workflow `native.yml`, junto con la imagen (hadolint, usuario, HEALTHCHECK, Trivy), cuando cambian fraud-service, contracts o el BOM, en main, cada noche y a mano. No va en cada PR.
 - La imagen es de tres etapas: Temurin arma las fuentes nativas, Mandrel 25 compila el binario y la imagen final es `ubi9-quarkus-micro-image`, sin JVM ni curl. Por eso el HEALTHCHECK usa bash `/dev/tcp`.
+
+### activity-service (E16, BANK-122..129)
+Servicio nuevo en Quarkus **reactivo de punta a punta**: Mutiny (`Uni`/`Multi`) y el cliente reactivo de PostgreSQL, sin hilos bloqueados. Arma la actividad de cada cuenta a partir de los eventos de Kafka (transferencias y avisos de fraude, BANK-125), la sirve paginada (`GET /activity`, BANK-126) y en vivo por SSE (`GET /activity/stream`, BANK-127). Por ahora (BANK-124) es el esqueleto: arranca, migra su base y responde el health.
+
+- Puerto **8087**. Solo el health está abierto; el resto pide token.
+- Base propia `activity`, con **dos caras** (spike BANK-123): JDBC solo para que Flyway migre al arrancar, y el cliente reactivo para todo lo demás. Cada una tiene su URL en `config-repo/activity-service.yml`: la reactiva no se deriva de la de JDBC, y sin ella el servicio no arranca.
+- Si tu PostgreSQL local ya existía antes de BANK-124, no tiene la base `activity` (`infra/postgres/init.sql` solo corre la primera vez). O lo recreas con `infra/stop-local.sh --all` (borra los datos locales), o la creas a mano:
+  ```bash
+  docker exec bank-postgres psql -U postgres -c "CREATE ROLE activity LOGIN PASSWORD 'activity-local'" \
+    -c "CREATE DATABASE activity OWNER activity" -c "REVOKE ALL ON DATABASE activity FROM PUBLIC"
+  ```
+- **Para desarrollar:** `./mvnw -f activity-service/pom.xml io.quarkus:quarkus-maven-plugin:3.40.1:dev` (con el config-server levantado aparte).
+- Pruebas: `./mvnw -pl activity-service -am test` (`@QuarkusTest` con PostgreSQL de Testcontainers).
+- Imagen JVM (fast-jar), como accounts-service-quarkus: `infra/build-images.sh activity-service`. En contenedores va en el perfil `app`.
 
 ### Datos de prueba (BANK-75, BANK-121)
 Si la base de accounts está vacía (primer arranque o después de `--all`), `start-local.sh` corre `infra/seed-local.sh`, que abre por la API, como un asesor, las cuentas con las que probamos:
