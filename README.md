@@ -154,8 +154,18 @@ Servicio nuevo en Quarkus **reactivo de punta a punta**: Mutiny (`Uni`/`Multi`) 
   docker exec bank-postgres psql -U postgres -c "CREATE ROLE activity LOGIN PASSWORD 'activity-local'" \
     -c "CREATE DATABASE activity OWNER activity" -c "REVOKE ALL ON DATABASE activity FROM PUBLIC"
   ```
+- **Consumidores (BANK-125):** grupo propio `activity-service` sobre `bank.transfers.v1` y `bank.fraud.v1`, desde el principio del topic la primera vez. El tipo lo dice el header `event-type`. Qué fila deja cada evento en `activity_event`:
+  - `TransferCompleted` → 2 filas: `TRANSFER_OUT` en la cuenta origen y `TRANSFER_IN` en la destino, en una transacción
+  - `TransferFailed` → `TRANSFER_FAILED`, solo en la cuenta origen. El motivo no se guarda: es texto libre de accounts
+  - `FraudSuspected` → `FRAUD_ALERT`, solo en la cuenta origen. La destino no ve alertas sobre la transferencia de otra persona
+- **Idempotente con la propia clave** `(event_id, account_id)` e `INSERT ... ON CONFLICT DO NOTHING`: un evento repetido no suma filas.
+- **Errores:** un mensaje sin header, ilegible o incompleto va a `bank.activity.v1.DLT` (la crea `infra/kafka/create-topics.sh`) y el consumo sigue. Un tipo que no conoce se ignora.
+- Si tu Kafka local ya existía antes de BANK-125, crea la DLT nueva con el mismo script (con `--if-not-exists`, no toca lo que hay):
+  ```bash
+  docker run --rm --network bank-microservices_default -v "$PWD/infra/kafka:/scripts:ro" --entrypoint /bin/bash apache/kafka:4.3.1 /scripts/create-topics.sh
+  ```
 - **Para desarrollar:** `./mvnw -f activity-service/pom.xml io.quarkus:quarkus-maven-plugin:3.40.1:dev` (con el config-server levantado aparte).
-- Pruebas: `./mvnw -pl activity-service -am test` (`@QuarkusTest` con PostgreSQL de Testcontainers).
+- Pruebas: `./mvnw -pl activity-service -am test` (`@QuarkusTest` con PostgreSQL y Kafka de Testcontainers).
 - Imagen JVM (fast-jar), como accounts-service-quarkus: `infra/build-images.sh activity-service`. En contenedores va en el perfil `app`.
 
 ### Datos de prueba (BANK-75, BANK-121)

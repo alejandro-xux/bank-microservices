@@ -14,13 +14,15 @@ import static org.hamcrest.Matchers.hasItem;
 public class HealthTest {
 
     @Test
-    void readinessIsUpAndChecksBothFacesOfTheDatabase() {
-        // La misma base por JDBC (Flyway) y por el cliente reactivo (el resto del servicio, spike BANK-123)
+    void readinessIsUpAndChecksBothFacesOfTheDatabaseAndKafka() {
+        // La misma base por JDBC (Flyway) y por el cliente reactivo (el resto del servicio, spike BANK-123), y los
+        // consumidores de Kafka (BANK-125)
         given().when().get("/actuator/health/readiness").then()
                 .statusCode(200)
                 .body("status", equalTo("UP"))
                 .body("checks.name", hasItem("Database connections health check"))
-                .body("checks.name", hasItem("Reactive PostgreSQL connections health check"));
+                .body("checks.name", hasItem("Reactive PostgreSQL connections health check"))
+                .body("checks.name", hasItem("SmallRye Reactive Messaging - readiness check"));
     }
 
     @Test

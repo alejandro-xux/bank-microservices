@@ -265,6 +265,8 @@ services:
       config-server: {condition: service_healthy}
       keycloak: {condition: service_healthy}
       postgres: {condition: service_healthy}
+      # Los topics que consume y su DLT (BANK-125)
+      kafka-init: {condition: service_completed_successfully}
 
   notifications-service:
     <<: *servicio
