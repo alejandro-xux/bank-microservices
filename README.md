@@ -178,6 +178,13 @@ Servicio nuevo en Quarkus **reactivo de punta a punta**: Mutiny (`Uni`/`Multi`) 
 - Pruebas: `./mvnw -pl activity-service -am test` (`@QuarkusTest` con PostgreSQL y Kafka de Testcontainers).
 - Imagen JVM (fast-jar), como accounts-service-quarkus: `infra/build-images.sh activity-service`. En contenedores va en el perfil `app`.
 
+### Un servicio Quarkus nuevo (BANK-129)
+El skill de Claude Code `new-quarkus-service` (`.claude/skills/`, versionado con el repo) arma un módulo Quarkus nuevo a partir de una de las tres plantillas: activity-service (reactivo), accounts-service-quarkus (Panache) o fraud-service (nativo). Lo cablea en todo el repo y lo verifica ejecutando. El cableado lo revisa un script que también sirve sin el skill:
+```bash
+python3 .claude/skills/new-quarkus-service/scripts/check-wiring.py <servicio> [--gateway]
+```
+Lista con ✓/✗ cada lugar fuera del módulo donde el servicio tiene que aparecer: el reactor, la CI (pruebas, imágenes, E2E), Sonar, Dependabot, el `COPY` en los Dockerfiles de **todos** los módulos, `.dockerignore`, compose, los scripts de `infra/`, su base en `init.sql`, su DLT en `create-topics.sh` y, con `--gateway`, la ruta, su URI y su prueba. Sale con 1 si falta algo. Lo que aplica lo deduce del propio módulo: si tiene base, DLT, imagen JVM o nativa.
+
 ### Datos de prueba (BANK-75, BANK-121)
 Si la base de accounts está vacía (primer arranque o después de `--all`), `start-local.sh` corre `infra/seed-local.sh`, que abre por la API, como un asesor, las cuentas con las que probamos:
 

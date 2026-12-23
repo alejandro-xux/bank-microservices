@@ -28,3 +28,7 @@ application-local.yaml
 
 # Python (scripts de infra/)
 __pycache__/
+
+# Claude Code: el skill del proyecto se versiona con el repo (BANK-129); lo local de cada uno (locks, settings), no
+.claude/*
+!.claude/skills/
