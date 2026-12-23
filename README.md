@@ -142,6 +142,12 @@ docker exec bank-postgres psql -U fraud -d fraud -c "SELECT reviewed_at, transfe
   ```
 - **En JVM, para desarrollar:** `./mvnw -f fraud-service/pom.xml io.quarkus:quarkus-maven-plugin:3.40.1:dev` (con el config-server levantado aparte).
 - Pruebas: `./mvnw -pl fraud-service -am test` (`@QuarkusTest` con PostgreSQL y Kafka de Testcontainers). Las mismas clases corren contra el binario con `@QuarkusIntegrationTest` (`src/native-test`, perfil Maven `native`: `verify -Pnative`). Esa prueba solo corre en Linux: en la Mac el binario es para Linux. La corre el workflow `native.yml`, junto con la imagen (hadolint, usuario, HEALTHCHECK, Trivy), cuando cambian fraud-service, contracts o el BOM, en main, cada noche y a mano. No va en cada PR.
+- **Las librerías Java del binario (BANK-136).** En una imagen nativa no quedan jars, así que el Trivy de la imagen solo ve los paquetes del sistema. fraud-service llevó snappy-java 1.1.10.8 y guava 33.6.0 (3 CVEs HIGH) sin que nada lo marcara. Por eso `native.yml` genera un SBOM con Maven (`org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeBom`, sin el scope de pruebas) y lo revisa con `trivy sbom`, con la misma regla que las imágenes. Lo mismo, a mano:
+  ```bash
+  ./mvnw -q -pl fraud-service -am org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeBom -DincludeTestScope=false -DoutputFormat=json -DoutputName=sbom
+  docker run --rm -v "$PWD/fraud-service/target:/sbom:ro" -v "$PWD/.trivyignore:/.trivyignore:ro" aquasec/trivy:0.75.0 \
+    sbom --severity CRITICAL,HIGH --ignore-unfixed --ignorefile /.trivyignore --exit-code 1 /sbom/sbom.json
+  ```
 - La imagen es de tres etapas: Temurin arma las fuentes nativas, Mandrel 25 compila el binario y la imagen final es `ubi9-quarkus-micro-image`, sin JVM ni curl. Por eso el HEALTHCHECK usa bash `/dev/tcp`.
 
 ### activity-service (E16, BANK-122..129)
