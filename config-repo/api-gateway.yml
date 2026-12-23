@@ -113,8 +113,34 @@ spring:
                     name: ledger
                     fallbackUri: forward:/fallback/service-unavailable
                     statusCodes: 500,502,503,504
+            # /api/activity/** → activity-service (E16, BANK-128): la consulta (GET /activity, BANK-126) y la actividad en
+            # vivo por Server-Sent Events (GET /activity/stream, BANK-127), con su propio balde y su propio circuito.
+            # El stream pasa por la misma ruta: el response-timeout y el time limiter del circuito miden hasta que llegan
+            # los headers, no la duración del cuerpo (probado en ActivityRouteIntegrationTest: silencios de 4 s con 3 s
+            # de timeout). Protegen la APERTURA del stream; una conexión que muere a mitad la detectan los extremos (el
+            # cliente deja de recibir el ping de cada 15 s y se reconecta; activity lo cierra al vencer el token).
+            # Sin 503 en el circuito: activity responde 503 a propósito cuando accounts no contesta (no puede verificar
+            # la cuenta), y contarlo abriría el circuito de activity por culpa de otro servicio, como con accounts y
+            # customers (BANK-53/54). activity no se registra en Eureka (como accounts-service-quarkus): URL fija,
+            # ACTIVITY_SERVICE_URI
+            - id: activity
+              uri: ${ACTIVITY_SERVICE_URI:http://localhost:8087}
+              predicates:
+                - Path=/api/activity,/api/activity/**
+              filters:
+                - StripPrefix=1
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: ${RATE_LIMIT_REPLENISH:10}
+                    redis-rate-limiter.burstCapacity: ${RATE_LIMIT_BURST:20}
+                    key-resolver: "#{@userKeyResolver}"
+                - name: CircuitBreaker
+                  args:
+                    name: activity
+                    fallbackUri: forward:/fallback/service-unavailable
+                    statusCodes: 500,502,504
 
-# Reglas de cada circuito (customers, accounts y ledger, independientes): se mira una ventana de las últimas 10
+# Reglas de cada circuito (customers, accounts, ledger y activity, independientes): se mira una ventana de las últimas 10
 # llamadas (mínimo 5 para decidir); con 50 % de fallos se ABRE 10 s y luego deja pasar 3 de prueba (SEMIABIERTO).
 resilience4j:
   circuitbreaker:
@@ -139,6 +165,8 @@ resilience4j:
       accounts-quarkus: *accounts-circuit
       # ledger-service (BANK-120), mismas reglas y su propio estado
       ledger: *accounts-circuit
+      # activity-service (BANK-128), mismas reglas y su propio estado
+      activity: *accounts-circuit
   # El time limiter de Resilience4j trae 1 s por defecto: se alinea con el response-timeout (3 s)
   timelimiter:
     instances:
@@ -149,6 +177,8 @@ resilience4j:
       accounts-quarkus:
         timeout-duration: 3s
       ledger:
+        timeout-duration: 3s
+      activity:
         timeout-duration: 3s
 
 # El cliente de Eureka fuera del /actuator/refresh (BANK-104): por defecto se vuelve a crear en cada refresh y en este

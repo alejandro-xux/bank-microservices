@@ -550,6 +550,8 @@ curl -X POST http://localhost:8086/transfers -H "Authorization: Bearer $TOKEN" \
 
 **Por el gateway** (BANK-120): `/api/ledger/**` → `lb://ledger-service`, con `StripPrefix=2` (quita `/api` y `/ledger`: a diferencia de accounts/customers, el recurso externo "ledger" no es el path que expone el servicio, que sigue siendo `/accounts/**` y `/transfers`). Rate limit y circuito propios ("ledger"), igual patrón que accounts/customers.
 
+**activity-service por el gateway** (BANK-128): `/api/activity` y `/api/activity/**` → activity-service (`ACTIVITY_SERVICE_URI`: no se registra en Eureka), con `StripPrefix=1`. Tiene rate limit y circuito propios (`activity`), y ese circuito **no cuenta el 503**: activity lo responde a propósito cuando accounts no contesta. El stream SSE va por la misma ruta. El `response-timeout` y el *time limiter* del circuito (3 s) miden hasta los headers, no la duración del cuerpo, así que no cortan un stream ya abierto: solo protegen su apertura. Lo fija `ActivityRouteIntegrationTest`, con silencios de 4 s.
+
 ### notifications-service
 Avisa al cliente de lo que pasa en sus cuentas, a partir de los eventos de Kafka (E7). No tiene API pública ni ruta en el gateway: solo actuator en el puerto **8083** (`/actuator/health`).
 

@@ -336,6 +336,8 @@ services:
       # 100/0. Durante un cambio de versión los pesos se mueven en config-repo/api-gateway.yml + /actuator/refresh, que
       # ganan a estas variables (runbook en el README); la E2E de la variante Quarkus arranca con 0/100 (run-ci.sh)
       ACCOUNTS_QUARKUS_URI: http://accounts-service-quarkus:8084
+      # activity-service no se registra en Eureka (BANK-128)
+      ACTIVITY_SERVICE_URI: http://activity-service:8087
       ACCOUNTS_SPRING_WEIGHT: ${ACCOUNTS_SPRING_WEIGHT:-100}
       ACCOUNTS_QUARKUS_WEIGHT: ${ACCOUNTS_QUARKUS_WEIGHT:-0}
     ports:
