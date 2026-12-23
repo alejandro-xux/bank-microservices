@@ -10,6 +10,8 @@ updates:
       - /contracts
       - /customers-service
       - /accounts-service
+      - /accounts-service-quarkus
+      - /fraud-service
       - /ledger-service
       - /activity-service
       - /notifications-service
@@ -23,7 +25,7 @@ updates:
       timezone: America/Lima
     open-pull-requests-limit: 5
     # Dos PRs por semana como máximo: uno con los parches y otro con las versiones menores (de todas las carpetas).
-    # Separar las menores una por una dio 20 PRs (cada dependencia en cada uno de los 9 proyectos): las peligrosas ya
+    # Separar las menores una por una dio 20 PRs (cada dependencia en cada uno de los proyectos): las peligrosas ya
     # no entran (ver ignore), así que agruparlas es seguro
     groups:
       maven-parches:
@@ -39,6 +41,12 @@ updates:
       - dependency-name: 'org.springframework.cloud:spring-cloud-dependencies'
         update-types: ['version-update:semver-minor', 'version-update:semver-major']
       - dependency-name: 'org.springframework.grpc:*'
+        update-types: ['version-update:semver-minor', 'version-update:semver-major']
+      # Lo mismo con Quarkus (BANK-129): los tres módulos Quarkus fijan la misma versión de la plataforma, y una menor
+      # nueva trae cambios de extensiones que se prueban juntos (y en nativo). Sus parches sí llegan
+      - dependency-name: 'io.quarkus.platform:*'
+        update-types: ['version-update:semver-minor', 'version-update:semver-major']
+      - dependency-name: 'io.quarkus:*'
         update-types: ['version-update:semver-minor', 'version-update:semver-major']
     commit-message:
       prefix: deps
