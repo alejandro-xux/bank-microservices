@@ -18,3 +18,8 @@ quarkus:
     token:
       issuer: ${AUTH_ISSUER_URI:http://localhost:8180/realms/bank}
       audience: ${AUTH_AUDIENCE:bank-api}
+# Kafka del compose por su puerta del host fuera de Docker; en contenedores llega KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+# (BANK-125: los consumidores de transferencias y fraude)
+kafka:
+  bootstrap:
+    servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9094}

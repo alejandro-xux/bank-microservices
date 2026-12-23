@@ -22,5 +22,8 @@ create bank.transfers.v1.DLT 3
 create bank.fraud.v1 3
 # Lo que fraud-service no pudo procesar de bank.transfers.v1: misma cantidad de particiones que el original
 create bank.fraud.v1.DLT 3
+# Lo que activity-service no pudo procesar de bank.transfers.v1 y bank.fraud.v1 (BANK-125): una sola DLT para los dos,
+# con las mismas particiones que los originales
+create bank.activity.v1.DLT 3
 
 "$TOPICS" --bootstrap-server "$BOOTSTRAP" --describe --topic 'bank\..*' | grep PartitionCount

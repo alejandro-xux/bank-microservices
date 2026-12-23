@@ -23,6 +23,27 @@
 
 	<dependencyManagement>
 		<dependencies>
+			<!-- El mismo parche que fraud-service (BANK-102): quarkus-bom 3.40.1 trae lz4-java 1.11.1, que llega con el
+			     cliente de Kafka (BANK-125). Antes del import de quarkus-bom: en Maven gana el primer dependencyManagement -->
+			<dependency>
+				<groupId>at.yawk.lz4</groupId>
+				<artifactId>lz4-java</artifactId>
+				<version>1.11.4</version>
+			</dependency>
+			<!-- Las mismas versiones que platform-bom fija para los servicios Spring (BANK-112): la compresión snappy del
+			     cliente de Kafka (CVE-2026-93451, CVE-2026-108106) y guava, que llega con gRPC/protobuf de contracts
+			     (CVE-2026-102554). Trivy las ve en la imagen JVM; quitar cuando quarkus-bom traiga una igual o mayor -->
+			<dependency>
+				<groupId>org.xerial.snappy</groupId>
+				<artifactId>snappy-java</artifactId>
+				<version>1.1.10.12</version>
+			</dependency>
+			<dependency>
+				<groupId>com.google.guava</groupId>
+				<artifactId>guava</artifactId>
+				<version>33.7.2-jre</version>
+			</dependency>
+
 			<dependency>
 				<groupId>io.quarkus.platform</groupId>
 				<artifactId>quarkus-bom</artifactId>
@@ -30,10 +51,25 @@
 				<type>pom</type>
 				<scope>import</scope>
 			</dependency>
+			<dependency>
+				<groupId>com.alejandro.bank</groupId>
+				<artifactId>contracts</artifactId>
+				<version>${project.parent.version}</version>
+			</dependency>
 		</dependencies>
 	</dependencyManagement>
 
 	<dependencies>
+		<!-- Los eventos que arman la actividad (BANK-125): TransferCompleted, TransferFailed y FraudSuspected -->
+		<dependency>
+			<groupId>com.alejandro.bank</groupId>
+			<artifactId>contracts</artifactId>
+		</dependency>
+		<!-- Consumidores de Kafka con SmallRye Reactive Messaging (@Incoming que devuelve Uni): solo lee -->
+		<dependency>
+			<groupId>io.quarkus</groupId>
+			<artifactId>quarkus-messaging-kafka</artifactId>
+		</dependency>
 		<dependency>
 			<groupId>io.quarkus</groupId>
 			<artifactId>quarkus-rest-jackson</artifactId>
@@ -97,8 +133,18 @@
 			<scope>test</scope>
 		</dependency>
 		<dependency>
+			<groupId>org.awaitility</groupId>
+			<artifactId>awaitility</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
 			<groupId>org.testcontainers</groupId>
 			<artifactId>testcontainers-postgresql</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers-kafka</artifactId>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
