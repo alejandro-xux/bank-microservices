@@ -21,28 +21,11 @@
 
 	<dependencyManagement>
 		<dependencies>
-			<!-- Parches de seguridad de Jackson (GHSA-7hhh-6rmp-j9qf y otros), PRIMERO: a diferencia de Gradle
-			     (gana la versión más alta sin importar el orden), un <dependencyManagement> de Maven resuelve
-			     un conflicto entre BOMs importados a favor del que aparece primero en esta lista. Si
-			     spring-boot-dependencies fuera primero, sus jackson-bom más viejos ganarían sobre este parche
-			     (lo que pasó en el spike de discovery-server: 10 HIGH de Jackson que con Gradle no existen).
-			     Quitar al subir a un Boot que ya los traiga -->
-			<dependency>
-				<groupId>tools.jackson</groupId>
-				<artifactId>jackson-bom</artifactId>
-				<version>3.1.8</version>
-				<type>pom</type>
-				<scope>import</scope>
-			</dependency>
-			<dependency>
-				<groupId>com.fasterxml.jackson</groupId>
-				<artifactId>jackson-bom</artifactId>
-				<version>2.21.8</version>
-				<type>pom</type>
-				<scope>import</scope>
-			</dependency>
 			<!-- 2025.1.3 está construida sobre Boot 4.0.8 (spike BANK-42). Boot 4.0.11 por CVE-2026-59414 en
-			     spring-boot-security (BANK-130): un parche de la misma línea 4.0, compatible con esa versión de Cloud -->
+			     spring-boot-security (BANK-130): un parche de la misma línea 4.0, compatible con esa versión de Cloud.
+			     Jackson llega de aquí (3.1.9 y 2.21.9): los pins de Jackson que iban antes de este import se quitaron
+			     en BANK-132, porque con Boot 4.0.11 bajaban Jackson un parche. Si vuelve a hacer falta forzar un
+			     parche de Jackson, el jackson-bom va ANTES de este import: en Maven gana el primer BOM importado -->
 			<dependency>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-dependencies</artifactId>
