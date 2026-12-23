@@ -46,7 +46,7 @@ start() {
     return
   fi
   printf "• %-18s :%s … " "$name" "$port"
-  (cd "$ROOT/$name" && nohup "$ROOT/mvnw" -q -f pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run \
+  (cd "$ROOT/$name" && nohup "$ROOT/mvnw" -q -f pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.11:run \
     > "$LOGS/$name.log" 2>&1 &)
   if wait_for "$health" 180; then
     echo "UP"
@@ -101,7 +101,7 @@ if $CONTAINERS; then
     echo "✗ algún servicio no quedó sano. Revisa $LOGS/containers.log y docker compose -f infra/docker-compose.yml --profile app ps" >&2
     exit 1
   fi
-  echo "• config-server, discovery-server, customers-service, accounts-service (Spring y Quarkus), notifications-service y api-gateway healthy"
+  echo "• config-server, discovery-server, customers-service, accounts-service (Spring y Quarkus), ledger-service, activity-service, notifications-service y api-gateway healthy"
   GATEWAY_LOG="docker logs bank-api-gateway"
   # accounts no se publica a la Mac: el seed abre las cuentas por el gateway
   export ACCOUNTS_URL=http://localhost:8080/api

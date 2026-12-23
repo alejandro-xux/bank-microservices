@@ -21,6 +21,11 @@
 		     puede resolver por reflexión el nombre de un @PathVariable/@RequestParam sin name="..." explícito
 		     (found en ledger-service: 500 en vez de 404/400 en casi todos los endpoints) -->
 		<maven.compiler.parameters>true</maven.compiler.parameters>
+		<!-- Desde el JDK 23, javac ya no corre los procesadores de anotaciones que encuentra en el classpath (Lombok
+		     en customers-service): solo con -proc:full o un processor path. Sin esto, compilar con JDK 23+ da "cannot
+		     find symbol" en todo lo que genera Lombok (BANK-131). release=21 no lo evita: el compilador sigue siendo
+		     el del JDK con que se corre. En JDK 21 (la CI) es el comportamiento que ya tenía -->
+		<maven.compiler.proc>full</maven.compiler.proc>
 	</properties>
 
 	<modules>
@@ -35,5 +40,6 @@
 		<module>api-gateway</module>
 		<module>accounts-service-quarkus</module>
 		<module>fraud-service</module>
+		<module>activity-service</module>
 	</modules>
 </project>

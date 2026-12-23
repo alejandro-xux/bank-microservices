@@ -249,6 +249,23 @@ services:
       <<: *base
       postgres: {condition: service_healthy}
 
+  # activity-service (E16, BANK-124..129): la actividad de cada cuenta con Quarkus reactivo (Mutiny), su propia base
+  # ("activity", infra/postgres/init.sql). Sin Eureka, como accounts-service-quarkus: el gateway lo llama por su URL
+  activity-service:
+    <<: *servicio
+    build: {context: .., dockerfile: activity-service/Dockerfile}
+    image: bank-activity-service:local
+    container_name: bank-activity-service
+    mem_limit: 512m
+    environment:
+      <<: *entorno
+      # Las claves de Keycloak por la red interna (el emisor de los tokens sigue siendo localhost:8180)
+      AUTH_JWKS_URI: http://keycloak:8080/realms/bank/protocol/openid-connect/certs
+    depends_on:
+      config-server: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+
   notifications-service:
     <<: *servicio
     build: {context: .., dockerfile: notifications-service/Dockerfile}

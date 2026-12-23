@@ -21,6 +21,7 @@ COPY notifications-service notifications-service
 COPY api-gateway api-gateway
 COPY accounts-service-quarkus accounts-service-quarkus
 COPY fraud-service fraud-service
+COPY activity-service activity-service
 WORKDIR /src
 RUN --mount=type=cache,target=/root/.m2 ./mvnw -q -pl ledger-service -am package -DskipTests \
  && cp ledger-service/target/ledger-service-*.jar /app.jar

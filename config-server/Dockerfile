@@ -19,6 +19,7 @@ COPY notifications-service notifications-service
 COPY api-gateway api-gateway
 COPY accounts-service-quarkus accounts-service-quarkus
 COPY fraud-service fraud-service
+COPY activity-service activity-service
 WORKDIR /src
 RUN --mount=type=cache,target=/root/.m2 ./mvnw -q -pl config-server -am package -DskipTests \
  && cp config-server/target/config-server-*.jar /app.jar

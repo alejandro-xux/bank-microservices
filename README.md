@@ -13,6 +13,7 @@ programación reactiva, Kafka, Azure y Quarkus.
 | accounts-service | Spring MVC + JPA + PostgreSQL |
 | accounts-service-quarkus | La misma cuenta en Quarkus 3.40 (E14, en migración): Quarkus REST + Hibernate Panache sobre la misma base, el mismo contrato. Ver abajo |
 | ledger-service | Spring WebFlux + R2DBC + PostgreSQL (E15): depósitos y transferencias 100 % reactivos, sin JPA. Ver abajo |
+| activity-service | Quarkus 3.40 **reactivo** (Mutiny + cliente reactivo de PostgreSQL) (E16): la actividad de cada cuenta a partir de los eventos de Kafka, consulta paginada y en vivo (SSE). Ver abajo |
 | notifications-service | Spring Kafka + PostgreSQL: avisos al cliente a partir de los eventos (sin API pública) |
 | fraud-service | Quarkus 3.40 **nativo** (GraalVM/Mandrel) + Kafka + PostgreSQL: revisa cada transferencia completada (E14, sin API pública). Ver abajo |
 | contracts | Contratos internos: gRPC (`customers.proto`) y eventos de Kafka (`transfer_events.proto`), con su código generado compartido por los servicios ([detalle](contracts/README.md)) |
@@ -143,6 +144,20 @@ docker exec bank-postgres psql -U fraud -d fraud -c "SELECT reviewed_at, transfe
 - Pruebas: `./mvnw -pl fraud-service -am test` (`@QuarkusTest` con PostgreSQL y Kafka de Testcontainers). Las mismas clases corren contra el binario con `@QuarkusIntegrationTest` (`src/native-test`, perfil Maven `native`: `verify -Pnative`). Esa prueba solo corre en Linux: en la Mac el binario es para Linux. La corre el workflow `native.yml`, junto con la imagen (hadolint, usuario, HEALTHCHECK, Trivy), cuando cambian fraud-service, contracts o el BOM, en main, cada noche y a mano. No va en cada PR.
 - La imagen es de tres etapas: Temurin arma las fuentes nativas, Mandrel 25 compila el binario y la imagen final es `ubi9-quarkus-micro-image`, sin JVM ni curl. Por eso el HEALTHCHECK usa bash `/dev/tcp`.
 
+### activity-service (E16, BANK-122..129)
+Servicio nuevo en Quarkus **reactivo de punta a punta**: Mutiny (`Uni`/`Multi`) y el cliente reactivo de PostgreSQL, sin hilos bloqueados. Arma la actividad de cada cuenta a partir de los eventos de Kafka (transferencias y avisos de fraude, BANK-125), la sirve paginada (`GET /activity`, BANK-126) y en vivo por SSE (`GET /activity/stream`, BANK-127). Por ahora (BANK-124) es el esqueleto: arranca, migra su base y responde el health.
+
+- Puerto **8087**. Solo el health está abierto; el resto pide token.
+- Base propia `activity`, con **dos caras** (spike BANK-123): JDBC solo para que Flyway migre al arrancar, y el cliente reactivo para todo lo demás. Cada una tiene su URL en `config-repo/activity-service.yml`: la reactiva no se deriva de la de JDBC, y sin ella el servicio no arranca.
+- Si tu PostgreSQL local ya existía antes de BANK-124, no tiene la base `activity` (`infra/postgres/init.sql` solo corre la primera vez). O lo recreas con `infra/stop-local.sh --all` (borra los datos locales), o la creas a mano:
+  ```bash
+  docker exec bank-postgres psql -U postgres -c "CREATE ROLE activity LOGIN PASSWORD 'activity-local'" \
+    -c "CREATE DATABASE activity OWNER activity" -c "REVOKE ALL ON DATABASE activity FROM PUBLIC"
+  ```
+- **Para desarrollar:** `./mvnw -f activity-service/pom.xml io.quarkus:quarkus-maven-plugin:3.40.1:dev` (con el config-server levantado aparte).
+- Pruebas: `./mvnw -pl activity-service -am test` (`@QuarkusTest` con PostgreSQL de Testcontainers).
+- Imagen JVM (fast-jar), como accounts-service-quarkus: `infra/build-images.sh activity-service`. En contenedores va en el perfil `app`.
+
 ### Datos de prueba (BANK-75, BANK-121)
 Si la base de accounts está vacía (primer arranque o después de `--all`), `start-local.sh` corre `infra/seed-local.sh`, que abre por la API, como un asesor, las cuentas con las que probamos:
 
@@ -258,7 +273,7 @@ Solo `ADMIN` (un `CUSTOMER` recibe 403). Responde 409 si esa cuenta ya está en 
 Se levanta **antes** que los servicios (puerto 8888):
 
 ```bash
-./mvnw -f config-server/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run
+./mvnw -f config-server/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.11:run
 curl http://localhost:8888/customers-service/default   # la configuración que recibirá customers-service
 ```
 
@@ -268,7 +283,7 @@ Lee `config-repo/` (otra carpeta con `CONFIG_REPO`). Un cambio en `config-repo/`
 Registro de servicios en el puerto 8761: cada servicio se anota con su nombre (`spring.application.name`) y los demás lo buscan por ese nombre. Es independiente del config-server y conviene levantarlo antes que los servicios:
 
 ```bash
-./mvnw -f discovery-server/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run
+./mvnw -f discovery-server/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.11:run
 ```
 
 - Panel: http://localhost:8761 (ahí aparece `CUSTOMERS-SERVICE` en `UP`).
@@ -281,7 +296,7 @@ Registro de servicios en el puerto 8761: cada servicio se anota con su nombre (`
 Necesita el config-server arriba y las variables `COSMOS_ENDPOINT` y `COSMOS_KEY`. Son opcionales `CONFIG_SERVER_URL` (por defecto `http://localhost:8888`), `EUREKA_URL` (por defecto `http://localhost:8761/eureka`), `REDIS_HOST` y `REDIS_PORT` (por defecto `localhost:6380`) y `AUTH_ISSUER_URI` y `AUTH_AUDIENCE` (por defecto el Keycloak local: `http://localhost:8180/realms/bank` y `bank-api`; en Azure apuntan a Microsoft Entra).
 
 ```bash
-./mvnw -f customers-service/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run
+./mvnw -f customers-service/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.11:run
 ```
 
 Si el config-server no responde, el servicio no arranca y lo indica en el log (`Could not locate PropertySource and the fail fast property is set`): es a propósito, para no arrancar sin configuración.
@@ -324,7 +339,7 @@ Los 401 y 403 responden en formato ProblemDetail (`application/problem+json`), i
 La API se usa por el **puerto 8080** con el prefijo `/api`: `GET http://localhost:8080/api/customers/me` llega a customers-service como `GET /customers/me`. Necesita el config-server; encuentra a customers-service por su nombre en Eureka.
 
 ```bash
-./mvnw -f api-gateway/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run
+./mvnw -f api-gateway/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.11:run
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/customers/me
 ```
 
@@ -344,7 +359,7 @@ Orden de arranque: Docker → config-server → discovery-server → customers-s
 Cuentas, saldos y transferencias, en el **puerto 8082**. Spring MVC con hilos virtuales, JPA y PostgreSQL (`bank-postgres`, base y usuario `accounts`; ver `infra/postgres/init.sql`). Necesita el config-server y PostgreSQL arriba. La configuración está en `config-repo/accounts-service.yml`; en Azure la base se define con `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME` y `DB_PASSWORD` (por defecto, el contenedor local).
 
 ```bash
-./mvnw -f accounts-service/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run
+./mvnw -f accounts-service/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.11:run
 curl http://localhost:8082/actuator/health   # "db": UP
 ```
 
@@ -476,7 +491,7 @@ relay (cada 500 ms, lotes de 100) ─▶ Kafka (acks=all) ─▶ marca la fila c
 Depósitos y transferencias 100 % reactivos, en el **puerto 8086**: WebFlux + R2DBC + PostgreSQL (`bank-postgres`, base y usuario `ledger`), sin JPA (sin relaciones perezosas ni cascadas). Servicio nuevo y acotado a propósito: sin SAGA, sin mainframe emulado y sin Kafka (eso ya está probado en accounts-service); el objetivo es el stack reactivo-relacional en sí. Sin endpoint para abrir cuentas (fuera del alcance de E15): las de prueba las siembra `infra/seed-local.sh` directo en la base. La configuración está en `config-repo/ledger-service.yml`.
 
 ```bash
-./mvnw -f ledger-service/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run
+./mvnw -f ledger-service/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.11:run
 curl http://localhost:8086/actuator/health   # "db": UP
 ```
 
@@ -519,7 +534,7 @@ curl -X POST http://localhost:8086/transfers -H "Authorization: Bearer $TOKEN" \
 Avisa al cliente de lo que pasa en sus cuentas, a partir de los eventos de Kafka (E7). No tiene API pública ni ruta en el gateway: solo actuator en el puerto **8083** (`/actuator/health`).
 
 ```bash
-./mvnw -f notifications-service/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run   # o infra/start-local.sh, que lo levanta después de accounts-service
+./mvnw -f notifications-service/pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.11:run   # o infra/start-local.sh, que lo levanta después de accounts-service
 ```
 
 - Consume `bank.transfers.v1` con el consumer group **`notifications-service`**. La primera vez que arranca el grupo lee el topic desde el principio, así que un evento publicado antes de desplegar el servicio también se avisa. Cada grupo lleva su propio offset: otro consumidor del mismo topic (fraud-service) no le quita mensajes.
