@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Imagen de ledger-service, con Maven como build tool (migracion BANK-111). Ver discovery-server/Dockerfile
+# Imagen de ledger-service, con Maven como build tool (migracion BANK-135). Ver discovery-server/Dockerfile
 # para el porque de copiar platform-bom y contracts aunque ledger-service no use gRPC: el reactor de Maven
 # necesita en disco TODOS los modulos de <modules>, no solo los que este servicio usa.
 #   docker build -f ledger-service/Dockerfile -t bank-ledger-service:local .

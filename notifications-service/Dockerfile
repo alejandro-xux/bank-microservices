@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Imagen de notifications-service, con Maven como build tool (migracion BANK-111). Ver discovery-server/Dockerfile
+# Imagen de notifications-service, con Maven como build tool (migracion BANK-135). Ver discovery-server/Dockerfile
 # para el porque de copiar todos los modulos del reactor.
 #   docker build -f notifications-service/Dockerfile -t bank-notifications-service:local .
 

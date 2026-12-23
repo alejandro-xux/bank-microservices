@@ -83,8 +83,9 @@ def main():
     check(f"- /{svc}\n" in section(dependabot, "package-ecosystem: docker", "schedule:"),
           "dependabot.yml (docker)", "directorio en el ecosystem docker")
     jenkins = read("Jenkinsfile") or ""
-    check(f"'{svc}'" in jenkins, "Jenkinsfile", "módulo en las listas del Jenkinsfile (hueco conocido: BANK-137)",
-          level="aviso")
+    check(f"'{svc}'" in section(jenkins, "name 'MODULE'", "stages"), "Jenkinsfile", "matriz MODULE de Pruebas")
+    unstash = re.search(r"\[([^\]]*)\]\.each \{ m -> unstash", jenkins)
+    check(unstash is not None and f"'{svc}'" in unstash.group(1), "Jenkinsfile", "en la lista del unstash de Sonar")
 
     # --- El reactor dentro de las imágenes: cada Dockerfile copia todos los módulos
     check(f"!{svc}" in (read(".dockerignore") or ""), ".dockerignore", f"!{svc} (si no, el contexto no lo trae)")
@@ -113,6 +114,7 @@ def main():
     compose = read("infra/docker-compose.yml") or ""
     if jvm_image:
         check(f"- {svc}\n" in section(ci, "service:", "env:"), "ci.yml (job images)", "matriz service: (hadolint + Trivy)")
+        check(f"'{svc}'" in section(jenkins, "name 'SERVICE'", "stages"), "Jenkinsfile", "matriz SERVICE de Imágenes")
         e2e_loop = re.search(r"for service in ([^;]+); do", ci)
         check(e2e_loop is not None and svc in e2e_loop.group(1).split(), "ci.yml (job e2e)", "el loop for service in ...")
         check(svc in (read("infra/build-images.sh") or ""), "infra/build-images.sh", "SERVICES=(...)")

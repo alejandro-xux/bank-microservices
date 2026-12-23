@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Imagen NATIVA de accounts-service-quarkus (BANK-109), con Maven como build tool (migracion BANK-111): el mismo
+# Imagen NATIVA de accounts-service-quarkus (BANK-109), con Maven como build tool (migracion BANK-135): el mismo
 # codigo que la imagen JVM (Dockerfile), compilado con GraalVM/Mandrel como fraud-service (BANK-107). Es para medir
 # (BANK-110), no reemplaza a la JVM. Desde la raiz:
 #   docker build -f accounts-service-quarkus/Dockerfile.native -t bank-accounts-service-quarkus-native:local .

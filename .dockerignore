@@ -1,11 +1,10 @@
-# Contexto de las imágenes de los servicios (BANK-92): se construyen desde la raíz porque cada servicio compila
-# platform-bom y contracts con includeBuild. Se manda a Docker solo lo que hace falta para compilar; nada de
-# build/, .git/, .local/ (logs) ni archivos de entorno
+# Contexto de las imágenes de los servicios (BANK-92): se construyen desde la raíz porque Maven necesita el reactor
+# entero (el pom.xml raíz, platform-bom, contracts y todos los módulos), aunque empaquete uno solo. Se manda a Docker
+# solo lo que hace falta para compilar; nada de target/, .git/, .local/ (logs) ni archivos de entorno
 *
 !pom.xml
 !mvnw
 !.mvn
-!gradle
 !platform-bom
 !contracts
 !config-server
@@ -18,8 +17,6 @@
 !activity-service
 !ledger-service
 !api-gateway
-**/build
-**/.gradle
 **/target
 **/*.env
 **/.DS_Store

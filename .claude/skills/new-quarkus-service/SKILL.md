@@ -55,8 +55,8 @@ python3 .claude/skills/new-quarkus-service/scripts/check-wiring.py <svc>        
 python3 .claude/skills/new-quarkus-service/scripts/check-wiring.py <svc> --gateway  # con ruta en el gateway
 ```
 
-Deduce del módulo qué aplica (base, DLTs, imagen JVM o nativa) y lista cada lugar con ✓, ✗ o ! (aviso: hueco conocido
-del repo con su ticket). No sigas con un ✗. Con `activity-service --gateway` da 39 ok y 0 faltan: si con el módulo
+Deduce del módulo qué aplica (base, DLTs, imagen JVM o nativa) y lista cada lugar con ✓, ✗ o ! (aviso: algo
+cosmético que no rompe nada). No sigas con un ✗. Con `activity-service --gateway` da 39 ok y 0 faltan: si con el módulo
 nuevo da menos lugares de los que esperas, compara con esa salida.
 
 ## Paso 5. Verificar ejecutando

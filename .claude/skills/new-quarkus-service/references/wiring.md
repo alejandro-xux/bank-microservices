@@ -20,7 +20,7 @@ cada bloque explica el porqué, y el del nuevo debe explicar el suyo con su núm
 | **Todos** los `*/Dockerfile*` que tienen `COPY contracts contracts` (hoy 11) | `COPY <svc> <svc>` | Maven lee el reactor entero aunque empaquete uno con `-pl`: un `<module>` sin carpeta rompe el build de **todas** las imágenes |
 | `config-repo/<svc>.yml` | Lo que cambia por entorno | config-server; en contenedores llegan las variables del compose |
 | `README.md` | Su sección (puerto, cómo correrlo, decisiones) y la fila del mapa de puertos | Documentación viva del repo |
-| `Jenkinsfile` | En sus listas de módulos | **Hueco conocido**: le faltan ledger y activity (BANK-137). El script avisa, no falla |
+| `Jenkinsfile` | En la matriz `MODULE` de Pruebas y en la lista del `unstash` de Sonar (y en la matriz `SERVICE` de Imágenes si tiene imagen JVM) | La misma CI para Jenkins (BANK-89); se quedó sin ledger ni activity hasta BANK-133 |
 
 ## Si tiene base propia
 

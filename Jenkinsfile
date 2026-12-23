@@ -1,4 +1,4 @@
-// La misma CI que .github/workflows/ci.yml, para Jenkins (BANK-89; Maven desde BANK-111). BCP usa GitHub Actions y
+// La misma CI que .github/workflows/ci.yml, para Jenkins (BANK-89; Maven desde BANK-135). BCP usa GitHub Actions y
 // Jenkins: aquí se ve qué cambia de uno a otro (tabla en el documento de arquitectura). Las mismas reglas: los
 // módulos en paralelo, cada uno en su propio agente; el resultado se lee de los XML de JUnit; Sonar analiza el repo
 // entero una vez; gitleaks y buf. Sin secretos: el token de Sonar es la credencial "sonar-token" de Jenkins
@@ -36,7 +36,8 @@ pipeline {
                     axis {
                         name 'MODULE'
                         values 'contracts', 'customers-service', 'accounts-service', 'accounts-service-quarkus',
-                                'notifications-service', 'fraud-service', 'api-gateway', 'config-server', 'discovery-server'
+                                'notifications-service', 'fraud-service', 'ledger-service', 'activity-service',
+                                'api-gateway', 'config-server', 'discovery-server'
                     }
                 }
                 stages {
@@ -130,7 +131,8 @@ pipeline {
                     axis {
                         name 'SERVICE'
                         values 'config-server', 'discovery-server', 'customers-service', 'accounts-service',
-                                'accounts-service-quarkus', 'notifications-service', 'api-gateway'
+                                'accounts-service-quarkus', 'notifications-service', 'ledger-service',
+                                'activity-service', 'api-gateway'
                     }
                 }
                 stages {
@@ -178,7 +180,8 @@ pipeline {
             steps {
                 script {
                     ['contracts', 'customers-service', 'accounts-service', 'accounts-service-quarkus', 'notifications-service',
-                     'fraud-service', 'api-gateway', 'config-server', 'discovery-server'].each { m -> unstash "sonar-${m}" }
+                     'fraud-service', 'ledger-service', 'activity-service', 'api-gateway', 'config-server',
+                     'discovery-server'].each { m -> unstash "sonar-${m}" }
                 }
                 withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
                     sh '''
