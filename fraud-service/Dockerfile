@@ -30,7 +30,7 @@ RUN --mount=type=cache,target=/root/.m2 ./mvnw -q -pl fraud-service -am package 
     -Dquarkus.native.enabled=true -Dquarkus.native.sources-only=true -Dquarkus.package.jar.enabled=false
 
 # --- 2. El binario: Mandrel 25, la version que pide Quarkus 3.40 (con la biblioteca de clases del JDK 25) -------
-FROM quay.io/quarkus/ubi9-quarkus-mandrel-builder-image:jdk-25@sha256:bfea64bfc6e86d4bbb8f301ac227a4da08e5778c8d3b93b1e10ef3c35d16e32c AS native
+FROM quay.io/quarkus/ubi9-quarkus-mandrel-builder-image:jdk-25@sha256:7467abce3f9600687d1da3ddb06d8989cfc417db6db2a410b49d605383ea60ec AS native
 COPY --from=sources --chown=quarkus:quarkus /src/fraud-service/target/native-sources /code
 WORKDIR /code
 # El analisis de native-image es lo que mas memoria usa: 5 GB de heap. Sin comillas a proposito: cada linea de
