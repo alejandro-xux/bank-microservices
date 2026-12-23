@@ -38,9 +38,9 @@ if $ALL; then
   "${COMPOSE[@]}" down > /dev/null 2>&1
   echo "• servicios en contenedores, Redis, PostgreSQL, Keycloak, Kafka, Mailpit y el mainframe emulado detenidos"
 elif $CONTAINERS; then
-  # Solo los 10 servicios (con accounts-service-quarkus, BANK-104, fraud-service, BANK-107, su versión nativa, BANK-109,
-  # y ledger-service, BANK-121): la infraestructura (y sus datos) sigue corriendo
-  "${COMPOSE[@]}" rm --stop --force api-gateway fraud-service accounts-service-quarkus-native notifications-service ledger-service accounts-service-quarkus accounts-service \
+  # Solo los 11 servicios (con accounts-service-quarkus, BANK-104, fraud-service, BANK-107, su versión nativa, BANK-109,
+  # ledger-service, BANK-121, y activity-service, BANK-124): la infraestructura (y sus datos) sigue corriendo
+  "${COMPOSE[@]}" rm --stop --force api-gateway fraud-service accounts-service-quarkus-native notifications-service activity-service ledger-service accounts-service-quarkus accounts-service \
     customers-service discovery-server config-server > /dev/null 2>&1
   echo "• servicios en contenedores detenidos (la infraestructura sigue corriendo)"
 fi

@@ -1,0 +1,20 @@
+# activity-service (E16, BANK-124): las mismas variables que los demás servicios, con los nombres de propiedad de Quarkus.
+# Lo que se fija al compilar (la seguridad, el health) está en su application.properties
+quarkus:
+  datasource:
+    username: ${DB_USERNAME:activity}
+    password: ${DB_PASSWORD:activity-local}
+    # Dos URLs para la misma base (spike BANK-123): la de JDBC solo la usa Flyway al arrancar; la reactiva, el resto
+    # del servicio. La reactiva no se deriva de la de JDBC: sin ella, Quarkus desactiva el pool y el servicio no arranca
+    jdbc:
+      url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:activity}
+    reactive:
+      url: postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:activity}
+  oidc:
+    # Como fraud-service y accounts-service-quarkus: emisor y claves por separado, sin el descubrimiento de Keycloak
+    auth-server-url: ${AUTH_ISSUER_URI:http://localhost:8180/realms/bank}
+    discovery-enabled: false
+    jwks-path: ${AUTH_JWKS_URI:http://localhost:8180/realms/bank/protocol/openid-connect/certs}
+    token:
+      issuer: ${AUTH_ISSUER_URI:http://localhost:8180/realms/bank}
+      audience: ${AUTH_AUDIENCE:bank-api}

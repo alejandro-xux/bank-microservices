@@ -15,6 +15,7 @@
 !accounts-service-quarkus
 !notifications-service
 !fraud-service
+!activity-service
 !ledger-service
 !api-gateway
 **/build

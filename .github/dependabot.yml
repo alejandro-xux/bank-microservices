@@ -11,6 +11,7 @@ updates:
       - /customers-service
       - /accounts-service
       - /ledger-service
+      - /activity-service
       - /notifications-service
       - /api-gateway
       - /config-server
@@ -57,8 +58,8 @@ updates:
       prefix: deps
 
   # Las imágenes base de los Dockerfiles (BANK-97, BANK-112): el JDK/JRE de los 6 servicios Spring/Eureka, el JDK +
-  # Mandrel + ubi9-quarkus-micro-image de accounts-service-quarkus y fraud-service (JVM y nativo), y WireMock en el
-  # mainframe emulado. Todas en UN PR por semana: un parche de Ubuntu, del JRE o de la imagen UBI de Quarkus cambia el
+  # Mandrel + ubi9-quarkus-micro-image de accounts-service-quarkus y fraud-service (JVM y nativo), el JDK/JRE de
+  # activity-service (BANK-124) y WireMock en el mainframe emulado. Todas en UN PR por semana: un parche de Ubuntu, del JRE o de la imagen UBI de Quarkus cambia el
   # digest en varios Dockerfiles a la vez. La versión mayor de Java (21 → 25) no llega sola: es una migración
   - package-ecosystem: docker
     directories:
@@ -68,6 +69,7 @@ updates:
       - /accounts-service
       - /accounts-service-quarkus
       - /fraud-service
+      - /activity-service
       - /notifications-service
       - /ledger-service
       - /api-gateway
