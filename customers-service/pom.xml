@@ -88,7 +88,8 @@
 			<artifactId>spring-cloud-azure-starter-data-cosmos</artifactId>
 		</dependency>
 		<!-- provided: visible en compilación (main y test), ausente en runtime, igual que compileOnly de Gradle.
-		     El anotador se activa solo: maven-compiler-plugin detecta lombok en el classpath sin configurarlo aparte -->
+		     El anotador corre desde el classpath porque el pom raíz fija maven.compiler.proc=full: desde el JDK 23,
+		     javac ya no lo hace solo (BANK-131) -->
 		<dependency>
 			<groupId>org.projectlombok</groupId>
 			<artifactId>lombok</artifactId>
