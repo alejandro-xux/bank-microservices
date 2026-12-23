@@ -156,3 +156,21 @@ jobs:
           tar -xzf "$RUNNER_TEMP/trivy.tar.gz" -C "$RUNNER_TEMP" trivy
           set -o pipefail
           TRIVY_BIN="$RUNNER_TEMP/trivy" infra/scan-images.sh "bank-${{ matrix.image }}:local" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Las librerías Java del binario (BANK-136). En una imagen nativa no quedan jars: el paso de arriba solo ve los
+      # paquetes del sistema, y fraud-service llevó snappy-java y guava con CVEs HIGH sin que nada lo marcara (las
+      # imágenes JVM sí lo marcan). El SBOM sale de Maven, con el árbol exacto que entra al binario (sin el scope de
+      # pruebas), y Trivy lo revisa con la misma regla que las imágenes: falla con CRITICAL/HIGH que tengan arreglo
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Dependencias del binario (SBOM + Trivy)
+        run: |
+          ./mvnw -q -B -pl ${{ matrix.service }} -am org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeBom \
+            -DincludeTestScope=false -DoutputFormat=json -DoutputName=sbom
+          set -o pipefail
+          "$RUNNER_TEMP/trivy" sbom --severity CRITICAL,HIGH --ignore-unfixed --ignorefile .trivyignore --exit-code 1 \
+            "${{ matrix.service }}/target/sbom.json" | tee -a "$GITHUB_STEP_SUMMARY"

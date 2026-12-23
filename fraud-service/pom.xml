@@ -29,6 +29,20 @@
 				<artifactId>lz4-java</artifactId>
 				<version>1.11.4</version>
 			</dependency>
+			<!-- Las mismas versiones que platform-bom y activity-service (BANK-136): la compresión snappy del cliente de
+			     Kafka (CVE-2026-93451, CVE-2026-108106) y guava, que llega con gRPC/protobuf de contracts
+			     (CVE-2026-102554). La imagen nativa no deja jars que Trivy pueda ver: las encontró el escaneo del SBOM
+			     de native.yml. Quitar cuando quarkus-bom traiga una igual o mayor -->
+			<dependency>
+				<groupId>org.xerial.snappy</groupId>
+				<artifactId>snappy-java</artifactId>
+				<version>1.1.10.12</version>
+			</dependency>
+			<dependency>
+				<groupId>com.google.guava</groupId>
+				<artifactId>guava</artifactId>
+				<version>33.7.2-jre</version>
+			</dependency>
 
 			<dependency>
 				<groupId>io.quarkus.platform</groupId>
