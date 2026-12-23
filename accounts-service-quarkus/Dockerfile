@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Imagen de accounts-service-quarkus, con Maven como build tool (migracion BANK-111). El plugin de Quarkus para Maven
+# Imagen de accounts-service-quarkus, con Maven como build tool (migracion BANK-135). El plugin de Quarkus para Maven
 # deja la aplicacion en target/quarkus-app (fast-jar), el mismo formato y capas que quarkusBuild de Gradle.
 # Ver discovery-server/Dockerfile para el porque de copiar todos los modulos del reactor.
 #   docker build -f accounts-service-quarkus/Dockerfile -t bank-accounts-service-quarkus:local .

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Imagen de config-server, con Maven como build tool (migracion BANK-111).
+# Imagen de config-server, con Maven como build tool (migracion BANK-135).
 #   docker build -f config-server/Dockerfile -t bank-config-server:local .
 
 # --- Construccion ---------------------------------------------------------------------------------------

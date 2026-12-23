@@ -1,4 +1,4 @@
-# Imágenes nativas (E14, BANK-107; Maven desde BANK-111). Compilar con GraalVM/Mandrel tarda ~8 min y pide ~6 GB por
+# Imágenes nativas (E14, BANK-107; Maven desde BANK-135). Compilar con GraalVM/Mandrel tarda ~8 min y pide ~6 GB por
 # servicio: no va en cada PR (ci.yml), solo cuando cambia lo que entra en el binario, en main, cada noche (una
 # dependencia nueva puede romper el nativo sin tocar el código) y a mano. Por servicio, dos jobs en paralelo:
 # - las pruebas contra el binario (@QuarkusIntegrationTest de src/native-test): lo que en JVM anda por reflexión y en

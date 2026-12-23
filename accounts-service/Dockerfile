@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Imagen de accounts-service, con Maven como build tool (migracion BANK-111). Ver discovery-server/Dockerfile
+# Imagen de accounts-service, con Maven como build tool (migracion BANK-135). Ver discovery-server/Dockerfile
 # para el porque de copiar todos los modulos del reactor, aunque accounts-service no use discovery-server
 # ni ledger-service ni customers-service directamente.
 #   docker build -f accounts-service/Dockerfile -t bank-accounts-service:local .

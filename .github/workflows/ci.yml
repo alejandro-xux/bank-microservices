@@ -1,4 +1,4 @@
-# CI de bank-microservices (BANK-83, medida en el spike BANK-82; Maven desde BANK-111). Cada PR a main corre las
+# CI de bank-microservices (BANK-83, medida en el spike BANK-82; Maven desde BANK-135). Cada PR a main corre las
 # pruebas de los 11 módulos en paralelo, y protect-main exige el check ci-ok para mergear. Todos son módulos de un
 # mismo reactor Maven (platform-bom y contracts incluidos), así que se prueba completo en su job con -am: siempre
 # todos, porque un cambio en contracts o en el BOM afecta a los demás

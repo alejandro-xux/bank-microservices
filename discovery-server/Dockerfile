@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Imagen de discovery-server, con Maven como build tool (migracion BANK-111). Las mismas reglas que las demas
+# Imagen de discovery-server, con Maven como build tool (migracion BANK-135). Las mismas reglas que las demas
 # imagenes: dos etapas, bases fijadas por digest, usuario 10001 y HEALTHCHECK. Desde la raiz del repo:
 #   docker build -f discovery-server/Dockerfile -t bank-discovery-server:local .
 

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Imagen de api-gateway, con Maven como build tool (migracion BANK-111). Ver discovery-server/Dockerfile para
+# Imagen de api-gateway, con Maven como build tool (migracion BANK-135). Ver discovery-server/Dockerfile para
 # el porque de copiar todos los modulos del reactor, aunque api-gateway solo use platform-bom.
 #   docker build -f api-gateway/Dockerfile -t bank-api-gateway:local .
 

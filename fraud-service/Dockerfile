@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Imagen de fraud-service, con Maven como build tool (migracion BANK-111): mismas 3 etapas, mismas bases por digest,
+# Imagen de fraud-service, con Maven como build tool (migracion BANK-135): mismas 3 etapas, mismas bases por digest,
 # mismo invocador de native-image. Solo cambia como se arma la etapa "sources": con el plugin maven de
 # Quarkus en vez de quarkusBuild de Gradle, que deja el resultado en target/native-sources en vez de
 # build/native-sources (Maven es el build tool de origen de Quarkus para esto). Ver discovery-server/
