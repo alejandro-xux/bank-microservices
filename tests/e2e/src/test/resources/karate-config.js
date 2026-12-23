@@ -6,8 +6,9 @@ function fn() {
     gateway: karate.properties['gateway'] || 'http://localhost:8080',
     keycloak: karate.properties['keycloak'] || 'http://localhost:8180',
     mailpit: karate.properties['mailpit'] || 'http://localhost:8025',
-    // El cliente que recibe en las pruebas (infra/seed-local.sh, DESTINO): su cuenta en soles es 001-0000000003-2
-    destinoCustomerId: '08d38a3b-c398-48fb-be36-3d6a1dde7ad2',
+    // El cliente que recibe en las pruebas (infra/seed-local.sh, DESTINO): su cuenta en soles es 001-0000000003-2.
+    // -DdestinoCustomerId=... para un entorno local sembrado antes con otro cliente (BANK-128)
+    destinoCustomerId: karate.properties['destinoCustomerId'] || '08d38a3b-c398-48fb-be36-3d6a1dde7ad2',
     destinoNumber: '001-0000000003-2',
     // Cuentas de prueba de ledger-service (E15, BANK-121): infra/seed-local.sh las siembra directo en su base
     // con estos ids fijos (todavía no hay un endpoint para abrir cuentas en ese dominio)

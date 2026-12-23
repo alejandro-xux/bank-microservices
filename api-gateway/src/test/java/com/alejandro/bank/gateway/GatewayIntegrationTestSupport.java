@@ -32,8 +32,8 @@ import java.util.concurrent.Executors;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 abstract class GatewayIntegrationTestSupport {
 
-    // Lo que recibe el servicio simulado: path, header Authorization e Idempotency-Key (si vino)
-    record Received(String path, String authorization, String idempotencyKey) {
+    // Lo que recibe el servicio simulado: path, header Authorization, Idempotency-Key (si vino) y la query (BANK-128)
+    record Received(String path, String authorization, String idempotencyKey, String query) {
     }
 
     static final List<Received> RECEIVED = new CopyOnWriteArrayList<>();
@@ -59,6 +59,7 @@ abstract class GatewayIntegrationTestSupport {
         registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", GatewayIntegrationTestSupport::issuerUri);
         registry.add("CUSTOMERS_SERVICE_URI", () -> "http://localhost:" + FAKE_CUSTOMERS.getAddress().getPort());
         registry.add("ACCOUNTS_SERVICE_URI", () -> "http://localhost:" + FAKE_CUSTOMERS.getAddress().getPort());
+        registry.add("ACTIVITY_SERVICE_URI", () -> "http://localhost:" + FAKE_CUSTOMERS.getAddress().getPort());
     }
 
     @Value("${local.server.port}")
@@ -111,6 +112,11 @@ abstract class GatewayIntegrationTestSupport {
 
     static final Duration SLOW_RESPONSE = Duration.ofSeconds(2);
 
+    // Un stream SSE (BANK-128): STREAM_EVENTS eventos con STREAM_GAP de silencio entre cada uno, más que el
+    // response-timeout global del gateway (3 s), como activity entre dos pings
+    static final int STREAM_EVENTS = 3;
+    static final Duration STREAM_GAP = Duration.ofSeconds(4);
+
     // Servicio simulado: anota lo que recibe y responde según el path pedido
     private static HttpServer startFakeCustomersService() {
         try {
@@ -118,7 +124,14 @@ abstract class GatewayIntegrationTestSupport {
             server.createContext("/", exchange -> {
                 String path = exchange.getRequestURI().getPath();
                 String idempotencyKey = exchange.getRequestHeaders().getFirst("Idempotency-Key");
-                RECEIVED.add(new Received(path, exchange.getRequestHeaders().getFirst("Authorization"), idempotencyKey));
+                RECEIVED.add(new Received(path, exchange.getRequestHeaders().getFirst("Authorization"), idempotencyKey,
+                        exchange.getRequestURI().getRawQuery()));
+                // La ruta de la consulta de activity es exacta (/api/activity): ahí el caso se elige por la query
+                String query = exchange.getRequestURI().getRawQuery() == null ? "" : exchange.getRequestURI().getRawQuery();
+                if (path.endsWith("/stream")) {
+                    stream(exchange);
+                    return;
+                }
                 int status;
                 String contentType;
                 String body;
@@ -128,11 +141,11 @@ abstract class GatewayIntegrationTestSupport {
                     status = 200;
                     contentType = "application/json";
                     body = "{\"id\":\"lento\"}";
-                } else if (path.endsWith("/error")) {
+                } else if (path.endsWith("/error") || query.contains("fake=500")) {
                     status = 500;
                     contentType = "application/problem+json";
                     body = "{\"title\":\"Error interno\",\"status\":500}";
-                } else if (path.endsWith("/sin-dependencia")) {
+                } else if (path.endsWith("/sin-dependencia") || query.contains("fake=503")) {
                     // 503 propio del servicio (como accounts cuando customers-service no está)
                     status = 503;
                     contentType = "application/problem+json";
@@ -169,6 +182,24 @@ abstract class GatewayIntegrationTestSupport {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    // Cuerpo sin largo fijo (chunked) y un flush por evento: llega de a poco, como un stream real
+    private static void stream(com.sun.net.httpserver.HttpExchange exchange) throws IOException {
+        exchange.getResponseHeaders().add("Content-Type", "text/event-stream");
+        exchange.sendResponseHeaders(200, 0);
+        try (var body = exchange.getResponseBody()) {
+            for (int i = 1; i <= STREAM_EVENTS; i++) {
+                body.write(("event: activity\ndata: {\"n\":" + i + "}\n\n").getBytes(StandardCharsets.UTF_8));
+                body.flush();
+                if (i < STREAM_EVENTS) {
+                    sleep(STREAM_GAP);
+                }
+            }
+        } catch (IOException cut) {
+            // El gateway cortó: la prueba lo mira del lado del cliente
+        }
+        exchange.close();
     }
 
     private static void sleep(Duration duration) {

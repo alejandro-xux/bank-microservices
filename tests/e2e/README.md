@@ -13,6 +13,10 @@ cd tests/e2e
 open target/karate-reports/karate-summary.html
 # Contra otro entorno:
 ./mvnw test -Dgateway=http://... -Dkeycloak=http://... -Dmailpit=http://...
+# Una sola feature:
+./mvnw test -Dkarate.options="classpath:bank/actividad.feature"
+# Si tu base local se sembró antes con otro cliente destino (la cuenta 001-0000000003-2 es de otro):
+./mvnw test -DdestinoCustomerId=<el customerId de esa cuenta>
 ```
 
 ## Qué prueba (`src/test/resources/bank/transferencias.feature`)
@@ -22,6 +26,15 @@ open target/karate-reports/karate-summary.html
 | El core registra | 201 → `GET /transfers/{id}` COMPLETED → "Enviaste" y "Recibiste" en Mailpit → los saldos cuadran |
 | El core rechaza (`.13`) | 422 FAILED (057) → un solo correo, a Ana, "No pudimos completar…" → los saldos no cambian |
 | El core no responde (`.99`) | 202 PENDING → COMPLETED cuando pasa el recuperador → los saldos cuadran |
+
+**`actividad.feature`** (E16, BANK-128) prueba activity-service por el gateway:
+
+| Escenario | Qué se espera |
+|---|---|
+| Sin token / cuenta ajena | 401 / 403. activity le pregunta a accounts con el token de Ana |
+| Ana transfiere | `GET /api/activity` de su cuenta muestra el `TRANSFER_OUT` primero, y el asesor ve el `TRANSFER_IN` en la cuenta destino. Se espera con `retry`, porque pasa por Kafka |
+
+El stream en vivo (`/api/activity/stream`) no está aquí, porque Karate no tiene un buen cliente de SSE. Lo prueban `ActivityRouteIntegrationTest` en el gateway y `ActivityStreamTest` en activity-service.
 
 - Las cuentas se buscan por la API (`/accounts/me` y, como asesor, `?customerId=`), así que sirve aunque los datos se hayan recreado con otros ids.
 - Los montos son distintos en cada corrida, y la bandeja se filtra desde que empezó la prueba.
