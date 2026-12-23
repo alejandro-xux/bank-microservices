@@ -47,7 +47,7 @@ jobs:
 
       # cache: maven cachea ~/.m2/repository entre corridas, con la misma clave (hash de los pom.xml) para los
       # 11 jobs de la matriz: el primero en terminar la escribe, los demás la leen (como la de Gradle antes)
-      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
@@ -101,7 +101,7 @@ jobs:
           # Sonar necesita la historia para saber qué código es nuevo en el PR
           fetch-depth: 0
 
-      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
@@ -128,7 +128,7 @@ jobs:
           path: sonar-inputs
 
       - name: Análisis y Quality Gate
-        uses: SonarSource/sonarqube-scan-action@d209202bc7d53ff1cc128f7f907dac145c9d6ae9 # v8.3.0
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
@@ -293,7 +293,7 @@ jobs:
 
       # tests/e2e es un proyecto Maven standalone (no esta en el reactor de los servicios, igual que antes con
       # Gradle): su propio mvnw baja Karate aparte
-      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
@@ -302,7 +302,7 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       # Deja a docker buildx leer la caché de Actions (la que escribe el job images en main)
-      - uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
+      - uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
 
       - name: Construir las imágenes y el core emulado
         run: |
