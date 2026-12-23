@@ -46,7 +46,7 @@ start() {
     return
   fi
   printf "• %-18s :%s … " "$name" "$port"
-  (cd "$ROOT/$name" && nohup "$ROOT/mvnw" -q -f pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.8:run \
+  (cd "$ROOT/$name" && nohup "$ROOT/mvnw" -q -f pom.xml org.springframework.boot:spring-boot-maven-plugin:4.0.11:run \
     > "$LOGS/$name.log" 2>&1 &)
   if wait_for "$health" 180; then
     echo "UP"

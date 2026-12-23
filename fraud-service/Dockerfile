@@ -38,7 +38,7 @@ WORKDIR /code
 RUN native-image $(cat native-image.args) -J-Xmx5g
 
 # --- 3. Ejecucion: la imagen minima de Quarkus para binarios nativos (UBI 9: glibc 2.34, la que pide el binario) --
-FROM quay.io/quarkus/ubi9-quarkus-micro-image:2.0@sha256:1c719f166a37f33b92025b0120e668481a73a544938903cae29f5d96bbf8b33b
+FROM quay.io/quarkus/ubi9-quarkus-micro-image:2.0@sha256:b1df53dc957177b97d4c423b2019556a41e373bf68236ac5526812641f3538ad
 WORKDIR /app
 COPY --from=native --chown=10001:0 --chmod=0755 /code/fraud-service-0.0.1-SNAPSHOT-runner /app/application
 USER 10001
