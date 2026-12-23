@@ -11,11 +11,16 @@ public final class Tokens {
     }
 
     public static String admin() {
+        return admin(300);
+    }
+
+    // Con una vida corta, para probar que el stream se cierra al vencer el token (BANK-127)
+    public static String admin(long seconds) {
         return "Bearer " + Jwt.issuer(ActivityTestResource.ISSUER)
                 .audience("bank-api")
                 .subject("7b2e9d4c-1a5f-4e8b-b3c6-9f0a2d4e6b02")
                 .claim("roles", List.of("ADMIN"))
-                .expiresIn(300)
+                .expiresIn(seconds)
                 .sign(ActivityTestResource.KEYS.getPrivate());
     }
 

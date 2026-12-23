@@ -29,10 +29,15 @@ public class AccountAccess {
     }
 
     public Uni<Void> checkCanRead(UUID accountId) {
-        if (identity.hasRole(ADMIN)) {
+        return checkCanRead(identity, accountId);
+    }
+
+    // Con la identidad explícita: el filtro del stream (StreamAccessFilter) la obtiene antes de entrar al método
+    public Uni<Void> checkCanRead(SecurityIdentity who, UUID accountId) {
+        if (who.hasRole(ADMIN)) {
             return Uni.createFrom().voidItem();
         }
-        String token = identity.getCredential(TokenCredential.class).getToken();
+        String token = who.getCredential(TokenCredential.class).getToken();
         return accounts.account(accountId, "Bearer " + token)
                 .map(response -> response.getStatus())
                 // Por defecto el REST Client convierte un 4xx/5xx en WebApplicationException: se recupera su código

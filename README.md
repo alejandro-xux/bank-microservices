@@ -167,6 +167,13 @@ Servicio nuevo en Quarkus **reactivo de punta a punta**: Mutiny (`Uni`/`Multi`) 
 - **Consulta (BANK-126):** `GET /activity?accountId=<uuid>&page=0&size=20`. Devuelve la actividad de una cuenta, de la más reciente a la más antigua, con `items`, `page`, `size`, `totalElements` y `totalPages`, igual que `/accounts/{id}/movements`. `size` va de 1 a 50. Los errores salen como 400, 401, 403 o 503 ProblemDetail.
   - **Quién puede verla:** `ADMIN` cualquier cuenta. `CUSTOMER` solo las suyas, y eso lo decide **accounts-service**: activity le pregunta `GET /accounts/{id}` con el token del propio usuario. Si accounts responde 200, la cuenta es suya; con 403 o 404, activity devuelve 403. Si no responde, o tarda más de 2 s, devuelve 503. La regla del dueño vive en un solo lugar.
   - La página y el total se consultan en paralelo (`Uni.combine`), sin bloquear el event loop.
+- **En vivo (BANK-127):** `GET /activity/stream?accountId=<uuid>` (Server-Sent Events) emite `event: activity` con una línea en JSON por cada evento nuevo de la cuenta, y `: ping` cada 15 s.
+  - **La seguridad** es la misma que en `GET /activity`, y se revisa **antes** de abrir el stream (`StreamAccessFilter`).
+  - **El stream se cierra cuando vence el token**, y el cliente se reconecta con uno nuevo.
+  - **Funciona con N réplicas:** el consumidor avisa con `pg_notify` en la misma transacción del INSERT, y solo para las filas nuevas. Cada réplica escucha el canal `activity` de PostgreSQL (`ActivityFeed`), así que el evento llega a todos los streams aunque lo haya consumido otra réplica. Llega solo si se guardó, y una sola vez.
+  ```bash
+  curl -N -H "Authorization: Bearer $TOKEN" "localhost:8087/activity/stream?accountId=<uuid>"
+  ```
 - **Para desarrollar:** `./mvnw -f activity-service/pom.xml io.quarkus:quarkus-maven-plugin:3.40.1:dev` (con el config-server levantado aparte; para `GET /activity` como CUSTOMER, también accounts-service y customers-service: `infra/start-local.sh`).
 - Pruebas: `./mvnw -pl activity-service -am test` (`@QuarkusTest` con PostgreSQL y Kafka de Testcontainers).
 - Imagen JVM (fast-jar), como accounts-service-quarkus: `infra/build-images.sh activity-service`. En contenedores va en el perfil `app`.

@@ -3,6 +3,7 @@ package com.alejandro.bank.activity.store;
 import com.alejandro.bank.activity.domain.ActivityItem;
 import com.alejandro.bank.activity.domain.ActivityPage;
 import com.alejandro.bank.activity.domain.ActivityType;
+import com.alejandro.bank.activity.live.ActivityNotice;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
 import io.vertx.mutiny.sqlclient.Pool;
@@ -41,6 +42,8 @@ public class ActivityStore {
             WHERE account_id = $1
             ORDER BY occurred_at DESC, event_id
             LIMIT $2 OFFSET $3""";
+
+    private static final String NOTIFY = "SELECT pg_notify($1, $2)";
 
     private static final String COUNT = "SELECT count(*) FROM activity_event WHERE account_id = $1";
 
@@ -89,6 +92,17 @@ public class ActivityStore {
                 .execute(Tuple.tuple(Arrays.asList(item.eventId(), item.accountId(), item.type().name(),
                         item.transferId(), item.amount(), item.currency(),
                         OffsetDateTime.ofInstant(item.occurredAt(), ZoneOffset.UTC))))
-                .map(rows -> rows.rowCount() == 1 ? item : null);
+                .chain(rows -> rows.rowCount() == 1 ? notify(connection, item)
+                        : Uni.createFrom().<ActivityItem>nullItem());
+    }
+
+    // El aviso para el stream en vivo (BANK-127), en la MISMA transacción que el INSERT: PostgreSQL lo entrega a los
+    // que escuchan solo cuando la transacción confirma, y nunca si se revierte. Como solo se avisa de una fila nueva, un
+    // duplicado de Kafka no llega dos veces al cliente. Llega a TODAS las réplicas (ActivityFeed), no solo a la que
+    // consumió el evento
+    private static Uni<ActivityItem> notify(SqlConnection connection, ActivityItem item) {
+        return connection.preparedQuery(NOTIFY)
+                .execute(Tuple.of(ActivityNotice.CHANNEL, ActivityNotice.toJson(item)))
+                .replaceWith(item);
     }
 }
