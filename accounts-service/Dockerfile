@@ -5,7 +5,7 @@
 #   docker build -f accounts-service/Dockerfile -t bank-accounts-service:local .
 
 # --- Construccion ---------------------------------------------------------------------------------------
-FROM eclipse-temurin:21-jdk-noble@sha256:a14f6874e06bff96fbb3eba067a30fdb3581cf6ec59e1666b0e32b8635242138 AS build
+FROM eclipse-temurin:21-jdk-noble@sha256:94b1944cddd1829ecf6adec6f7b0dd9eb8727320d91309cf053ee9429baf5630 AS build
 WORKDIR /src
 # Maven 3.10.0, la misma versión que el wrapper (.mvn/wrapper/maven-wrapper.properties), en una capa ANTES del código
 # (BANK-134). Antes ./mvnw lo bajaba de Maven Central en la capa del build, que se rehace con cada cambio de código:
@@ -38,7 +38,7 @@ WORKDIR /
 RUN java -Djarmode=tools -jar /app.jar extract --layers --destination /extracted
 
 # --- Ejecucion ------------------------------------------------------------------------------------------
-FROM eclipse-temurin:21-jre-noble@sha256:db4cf61361c5cea7f09b6bbfecfc909f5be488e00f8fb03a17c4426df1e05a25
+FROM eclipse-temurin:21-jre-noble@sha256:24993b031606539deb2743c4623a63285995177fcabbf8f99378a241dddab5f7
 RUN groupadd --system --gid 10001 bank && useradd --system --uid 10001 --gid bank --no-create-home bank
 WORKDIR /app
 COPY --from=build /extracted/dependencies/ ./

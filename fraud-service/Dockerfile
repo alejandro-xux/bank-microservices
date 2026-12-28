@@ -8,7 +8,7 @@
 #   docker build -f fraud-service/Dockerfile -t bank-fraud-service:local .
 
 # --- 1. Las fuentes nativas: Quarkus arma la aplicacion y deja el jar y los argumentos de native-image ----------
-FROM eclipse-temurin:21-jdk-noble@sha256:a14f6874e06bff96fbb3eba067a30fdb3581cf6ec59e1666b0e32b8635242138 AS sources
+FROM eclipse-temurin:21-jdk-noble@sha256:94b1944cddd1829ecf6adec6f7b0dd9eb8727320d91309cf053ee9429baf5630 AS sources
 WORKDIR /src
 # Maven 3.10.0, la misma versión que el wrapper (.mvn/wrapper/maven-wrapper.properties), en una capa ANTES del código
 # (BANK-134). Antes ./mvnw lo bajaba de Maven Central en la capa del build, que se rehace con cada cambio de código:
@@ -39,7 +39,7 @@ RUN --mount=type=cache,target=/root/.m2 mvn -q -pl fraud-service -am package -Ds
     -Dquarkus.native.enabled=true -Dquarkus.native.sources-only=true -Dquarkus.package.jar.enabled=false
 
 # --- 2. El binario: Mandrel 25, la version que pide Quarkus 3.40 (con la biblioteca de clases del JDK 25) -------
-FROM quay.io/quarkus/ubi9-quarkus-mandrel-builder-image:jdk-25@sha256:7467abce3f9600687d1da3ddb06d8989cfc417db6db2a410b49d605383ea60ec AS native
+FROM quay.io/quarkus/ubi9-quarkus-mandrel-builder-image:jdk-25@sha256:cbceaaeb4d048a7ae67137a111a0e5573fdd8d2b3f2c035df2a92ad487e038f4 AS native
 COPY --from=sources --chown=quarkus:quarkus /src/fraud-service/target/native-sources /code
 WORKDIR /code
 # El analisis de native-image es lo que mas memoria usa: 5 GB de heap. Sin comillas a proposito: cada linea de
@@ -48,7 +48,7 @@ WORKDIR /code
 RUN native-image $(cat native-image.args) -J-Xmx5g
 
 # --- 3. Ejecucion: la imagen minima de Quarkus para binarios nativos (UBI 9: glibc 2.34, la que pide el binario) --
-FROM quay.io/quarkus/ubi9-quarkus-micro-image:2.0@sha256:b1df53dc957177b97d4c423b2019556a41e373bf68236ac5526812641f3538ad
+FROM quay.io/quarkus/ubi9-quarkus-micro-image:2.0@sha256:a21dbd38a9c170c8f1e9d07b171415734bc2710f5d47590889d040186ce956a4
 WORKDIR /app
 COPY --from=native --chown=10001:0 --chmod=0755 /code/fraud-service-0.0.1-SNAPSHOT-runner /app/application
 USER 10001
